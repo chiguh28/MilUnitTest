@@ -1,0 +1,2 @@
+# keep bytes as they are (CRLF in .bat, BOM in dist/README.txt)
+* -text

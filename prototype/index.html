@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MIL単体テスト（UI試作）</title>
+<style>
+:root{
+  --ink:#1c2826;--ink2:#53615e;--line:#c9d0cc;--line2:#e2e7e3;--face:#ecefec;--paper:#fff;--soft:#f6f8f6;
+  --bar:#20302d;--key:#f5bd1f;--keyline:#c18f00;--sel:#d9ebe6;--selline:#23776a;
+  --exp:#f47230;--act:#257de0;--good:#0a7a1a;--bad:#c22b2c;--badbg:#fbe3e2;--warn:#8a5a00;--warnbg:#fff3d1;
+  --ui:"BIZ UDPGothic","Yu Gothic UI","Hiragino Sans",sans-serif;--mono:"Cascadia Mono",Consolas,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:13px/1.5 var(--ui);color:var(--ink);background:var(--face);display:grid;grid-template-rows:auto 1fr auto;min-width:760px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--selline);outline-offset:1px}
+h2,h3,p{margin:0}
+.btn{background:var(--paper);border:1px solid var(--line);border-radius:3px;padding:6px 12px;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--selline)}
+.btn:disabled{color:#939d99;background:var(--soft);cursor:not-allowed}
+.btn.next{background:var(--key);border-color:var(--keyline);font-weight:700}
+.btn.s{padding:2px 8px;font-size:12px}
+.mono{font-family:var(--mono);font-size:12px}
+.mute{color:var(--ink2)}
+/* header */
+header{background:var(--bar);color:#fff;display:flex;align-items:center;gap:4px;padding:0 12px;height:42px}
+header b{font-size:14px;margin-right:16px;white-space:nowrap}
+header .tab{background:none;border:0;color:#c5d2ce;height:42px;padding:0 14px;border-bottom:3px solid transparent;white-space:nowrap}
+header .tab[aria-selected=true]{color:#fff;border-color:var(--key);background:#2c403c}
+header .btn,.dt .btn{color:var(--ink)}
+header .file{margin-left:auto;color:#c5d2ce;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{min-height:0;display:grid;grid-template-columns:210px minmax(0,1fr)}
+/* tree */
+nav{background:var(--soft);border-right:1px solid var(--line);overflow:auto;padding:10px 0}
+nav h2{font-size:12px;color:var(--ink2);padding:0 12px 6px}
+nav button,nav .n{display:flex;width:100%;border:0;background:none;text-align:left;padding:5px 10px;align-items:center;gap:6px}
+nav button:hover{background:#e6ece8}
+nav button.on{background:var(--sel)}
+nav small{margin-left:auto;white-space:nowrap}
+.l1{padding-left:24px!important}.l2{padding-left:40px!important}
+/* model */
+.model{display:grid;grid-template-rows:auto 1fr auto;min-height:0}
+.strip{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--paper);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.canvas{overflow:auto;background:var(--paper) radial-gradient(#d5dcd8 1px,transparent 1px) 0 0/18px 18px}
+.canvas svg{display:block;min-width:900px;width:100%;max-width:1240px}
+.blk{cursor:pointer}
+.blk rect{fill:#fff;stroke:var(--ink);stroke-width:1.6}
+.blk:hover rect{fill:#f3f8f6}
+.blk.on rect{stroke:var(--selline);stroke-width:3;fill:var(--sel)}
+.blk:focus-visible{outline:none}.blk:focus-visible rect{stroke-width:4;stroke:var(--selline)}
+.wire{fill:none;stroke:var(--ink);stroke-width:1.4}
+.wire.old{stroke:#7a8783;stroke-dasharray:5 4}
+svg text{font-family:var(--ui);fill:var(--ink);font-size:13px}
+svg text.sg{font-family:var(--mono);font-size:11px;fill:var(--ink2)}
+.foot{border-bottom:0;border-top:1px solid var(--line);min-height:50px}
+#menu{position:fixed;z-index:20;background:#fff;border:1px solid #93a09b;box-shadow:0 6px 18px #0003;padding:4px;min-width:220px}
+#menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 12px}
+#menu button:hover:not(:disabled),#menu button:focus{background:var(--sel);outline:none}
+#menu button:disabled{color:#939d99}
+/* test */
+.test{display:grid;grid-template-rows:auto 1fr;min-height:0;min-width:0}
+.next-msg{margin-left:auto;color:var(--ink2)}
+.work{display:grid;grid-template-columns:220px minmax(0,1fr) 270px;min-height:0}
+.plist,.cov{overflow:auto;background:var(--soft)}
+.plist{border-right:1px solid var(--line)}
+.cov{border-left:1px solid var(--line);padding:12px}
+.pit{display:grid;grid-template-columns:26px 1fr auto;gap:2px 6px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line2);background:none;padding:8px 10px}
+.pit:hover{background:#e6ece8}.pit.on{background:var(--sel);box-shadow:inset 3px 0 var(--selline)}
+.pit small{grid-column:2/4;color:var(--ink2)}
+.v{font-weight:700;white-space:nowrap}.v.OK{color:var(--good)}.v.NG{color:var(--bad)}.v.no{color:var(--ink2);font-weight:400}
+.detail{overflow:auto;background:var(--paper);min-width:0}
+.dh{position:sticky;left:0;display:flex;gap:8px;align-items:center;padding:10px 12px;flex-wrap:wrap;max-width:100%}
+.dh input.nm{border:1px solid transparent;border-bottom-color:var(--line);padding:4px 6px;font-weight:700;width:230px;background:none}
+.dh input.nm:hover{border-color:var(--line)}
+.hint{position:sticky;left:0;margin:0 12px 10px;padding:8px 10px;background:var(--warnbg);color:#5d3d00}
+.empty{padding:48px 24px;max-width:560px}
+.empty h3{font-size:18px;margin-bottom:8px}.empty p{margin-bottom:16px;color:var(--ink2)}
+/* grid */
+table.g{border-collapse:separate;border-spacing:0;font-size:12px}
+.g th,.g td{border-right:1px solid var(--line2);border-bottom:1px solid var(--line2);height:27px;padding:0;font-weight:400}
+.g .c1{position:sticky;left:0;z-index:2;background:var(--paper);width:158px;min-width:158px;text-align:left;padding:0 8px}
+.g .c2{position:sticky;left:158px;z-index:2;background:var(--paper);width:74px;min-width:74px;border-right:1px solid var(--line);text-align:right;padding:0 6px}
+.g .sec th{background:var(--face);font-weight:700;text-align:left;padding:0 8px;position:sticky;left:0;z-index:2;border-right:0}
+.g .sec td{background:var(--face);border-right:0}
+.g .hd th{background:var(--soft);color:var(--ink2);font-family:var(--mono)}
+.g .st{width:98px;min-width:98px;max-width:98px;position:relative;text-align:center;font-family:var(--mono)}
+.g input{width:100%;height:26px;border:0;background:#fffdf4;text-align:center;font-family:var(--mono);font-size:12px;padding:0 2px}
+.g input:hover{background:#fff6d3}.g input:focus{outline:2px solid var(--selline);outline-offset:-2px;background:#fff}
+.g td.auto{color:var(--ink2);background:var(--soft)}
+.g td.ng{background:var(--badbg);color:var(--bad);font-weight:700}
+.g td.pv input{background:#eef3f8;color:#3c5a78}
+.g .x{position:absolute;right:1px;top:3px;border:0;background:none;color:var(--ink2);padding:0 4px;line-height:20px}.g .x:hover{color:var(--bad)}
+.dh .num{width:54px;border:1px solid var(--line);padding:2px 4px;text-align:center;font-family:var(--mono)}
+.tips{position:sticky;left:0;padding:6px 12px 0;color:var(--ink2);max-width:640px}
+.base{padding:10px;border-bottom:1px solid var(--line);display:grid;gap:5px}.base .seg button{flex:1;padding:4px}
+.wv{position:sticky;left:0;padding:14px 12px 24px;max-width:1100px}
+.wh{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.wh span{display:flex;align-items:center;gap:5px}.wh i{width:20px;border-top:2px solid var(--act)}.wh i.e{border-top:6px solid var(--exp)}
+.wr{display:grid;grid-template-columns:118px 50px minmax(0,1fr);border-top:1px solid var(--line2)}
+.wl{padding-top:6px;display:flex;flex-direction:column;font-size:12px}.wl .v{white-space:normal}
+.wy{display:flex;flex-direction:column;justify-content:space-between;text-align:right;padding-right:6px;color:var(--ink2);font-size:11px;line-height:14px}
+.wp{position:relative;cursor:crosshair;border-left:1px solid var(--line);border-right:1px solid var(--line)}.wp svg{display:block;width:100%}
+.cur{display:none;position:absolute;top:0;bottom:0;width:0;border-left:1px solid var(--selline);pointer-events:none}
+#tip{position:fixed;z-index:30;background:var(--ink);color:#fff;padding:4px 9px;font-size:12px;pointer-events:none;white-space:nowrap}
+/* coverage */
+.cov h3{font-size:13px;margin-bottom:2px}
+.m{margin:10px 0}.m div{display:flex;justify-content:space-between}
+.m .t{height:7px;background:#d8dfdb;margin-top:3px}.m .t i{display:block;height:100%;background:var(--selline)}
+.m.goal b{font-size:20px;line-height:1.2}
+.ob{background:var(--paper);border:1px solid var(--line);padding:8px;margin-top:8px}
+.ob p{color:var(--ink2);margin:2px 0 6px}
+.tag{font-size:11px;background:var(--warnbg);color:var(--warn);padding:1px 5px}
+.tag.x{background:var(--face);color:var(--ink2)}
+/* io */
+.io{padding:14px;overflow:auto;background:var(--paper)}
+.io h3{margin:0 0 6px}.io table{margin-bottom:22px}
+.tb{border-collapse:collapse}.tb th,.tb td{border:1px solid var(--line);padding:5px 10px;text-align:left;white-space:nowrap}.tb th{background:var(--soft);font-weight:400;color:var(--ink2)}
+.seg{display:flex}.seg button{border:1px solid var(--line);background:var(--paper);padding:6px 12px;margin-left:-1px}.seg button[aria-pressed=true]{background:var(--sel);border-color:var(--selline);z-index:1;position:relative}
+/* dialog */
+dialog{border:1px solid #7f8c87;padding:0;box-shadow:0 14px 50px #0005;color:var(--ink);max-width:94vw}
+dialog::backdrop{background:#1c282666}
+.dt{background:var(--bar);color:#fff;padding:8px 14px;display:flex;justify-content:space-between;align-items:center}
+.db{padding:16px;min-width:420px}
+.log{font-family:var(--mono);font-size:12px;min-height:130px;white-space:pre-wrap}
+.xl{width:min(1000px,90vw);height:62vh;overflow:auto;background:#fff;padding:14px}
+.xl .tb th{background:#dfeee6;color:var(--ink)}
+.xt{display:flex;background:var(--face);border-top:1px solid var(--line);padding:0 10px;align-items:center}
+.xt button.sh{border:0;background:none;padding:8px 14px;border-bottom:3px solid transparent}.xt button.sh[aria-selected=true]{background:#fff;border-color:#1d7044;font-weight:700}
+/* prototype strip */
+.proto{background:#3b2f10;color:#ffeab5;padding:6px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.proto button{background:none;border:1px solid #b99a4c;color:#ffeab5;border-radius:3px;padding:3px 10px}
+.proto button:disabled{opacity:.45;cursor:not-allowed}
+#toast{position:fixed;bottom:52px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;opacity:0;pointer-events:none;transition:opacity .15s;z-index:40}
+#toast.on{opacity:1}
+@media(max-width:1180px){main{grid-template-columns:150px minmax(0,1fr)}.work{grid-template-columns:170px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 150px}.cov .m{display:inline-block;width:32%;margin:6px 1% 6px 0;vertical-align:bottom}.cov{grid-column:1/3;border-left:0;border-top:1px solid var(--line)}.l1{padding-left:14px!important}.l2{padding-left:20px!important}nav button,nav .n{flex-wrap:wrap}nav small{margin-left:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header id="top"></header>
+<main><nav id="tree" aria-label="モデル構成"></nav><section id="view" style="min-width:0;min-height:0;display:grid"></section></main>
+<div class="proto" id="proto"></div>
+<div id="menu" role="menu" hidden></div>
+<div id="toast" role="status"></div>
+<dialog id="dlg"></dialog>
+<div id="tip" hidden></div>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), OLD=/(^|_)old(?=[A-Z_0-9]|$)/;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=v=>v==null?'':String(Math.round(v*1000)/1000);
+const rep=(v,n)=>Array(n).fill(v);
+
+const lookup=(x,y,v)=>{if(v<=x[0])return y[0];for(let i=1;i<x.length;i++)if(v<=x[i])return y[i-1]+(y[i]-y[i-1])*(v-x[i-1])/(x[i]-x[i-1]);return y[y.length-1]};
+/* ===== ダミーモデル。prev は前の版で違っていた定数。step が本物のモデルの代わり。c.D=分岐, c.M=複合条件 ===== */
+const DEFS={
+ TempFilter:{jp:'水温フィルタ',kind:'前回値あり',tol:0.01,
+  inp:[['ThwRaw','single',-60,200,25,'℃']], old:[['ThwFlt_old','single',25]], out:[['ThwFlt','single','℃']],
+  cal:[['cFiltKAxis',[-40,20,80,140],'なまし係数マップの水温軸'],['cFiltKMap',[0.1,0.2,0.3,0.3],'なまし係数マップ'],['cThwMax',150,'センサ上限'],['cThwMin',-40,'センサ下限']],
+  dec:[], mc:[['fail','センサ異常 (上限 OR 下限)',['ThwRaw > cThwMax','ThwRaw < cThwMin'],v=>v[0]||v[1]]],
+  step(i,k,c){const f=c.M('fail',[i.ThwRaw>k.cThwMax,i.ThwRaw<k.cThwMin]);return{ThwFlt:f?i.ThwFlt_old:i.ThwFlt_old+(i.ThwRaw-i.ThwFlt_old)*lookup(k.cFiltKAxis,k.cFiltKMap,i.ThwRaw)}},
+  auto:[['正常範囲で追従',{ThwRaw:[25,80,80,80,80,80]}],['上限を超える',{ThwRaw:[60,60,160,160,60]}],['下限を下回る',{ThwRaw:[60,60,-50,-50,60]}]],gap:{}},
+ FanReqJudge:{jp:'ファン要求判定',kind:'前回値・タイマ',tol:0,
+  inp:[['ThwFlt','single',-40,150,80,'℃'],['AcSw','boolean',0,1,0,''],['VehSpd','single',0,200,0,'km/h']],
+  old:[['FanOn_old','boolean',0],['DlyCnt_old','uint8',0]], out:[['FanOn','boolean',''],['DlyCnt','uint8','']],
+  cal:[['cThwOn',95,'ON水温'],['cThwOff',90,'OFF水温'],['cSpdLim',60,'車速上限'],['cDelay',50,'遅延ステップ']],prev:{cDelay:40},
+  dec:[['hys','ヒステリシス切替 (FanOn_old)'],['clamp','カウンタ上限'],['on','ON確定 (DlyCnt >= cDelay)']],
+  mc:[['req','要求成立 ((水温 OR AC) AND 低車速)',['ThwFlt >= しきい値','AcSw','VehSpd < cSpdLim'],v=>(v[0]||v[1])&&v[2]]],
+  step(i,k,c){const th=c.D('hys',!!i.FanOn_old)?k.cThwOff:k.cThwOn;const r=c.M('req',[i.ThwFlt>=th,!!i.AcSw,i.VehSpd<k.cSpdLim]);
+   const n=r?i.DlyCnt_old+1:0;const cnt=c.D('clamp',n>k.cDelay)?k.cDelay:n;return{FanOn:c.D('on',cnt>=k.cDelay)?1:0,DlyCnt:cnt}},
+  auto:[['水温で要求成立',{ThwFlt:[100,100,100]}],['ACで要求成立',{AcSw:[1,1,1]}],['要求なし',{}],['高車速で不成立',{ThwFlt:[100,100,100],VehSpd:[80,80,80]}]],
+  gap:{'D:on:T':['時間切れ','要求成立を cDelay（50）ステップ続けると通ります。'],'D:hys:T':['時間切れ','FanOn が1になった次のステップで通ります。'],'D:clamp:T':['時間切れ','FanOn が1になった後も要求を続けると通ります。']}},
+ PumpState:{jp:'ポンプ状態遷移',kind:'Stateflow',tol:0,
+  inp:[['FanOn','boolean',0,1,0,''],['PumpErr','boolean',0,1,0,'']],old:[],out:[['PumpMode','uint8','0:停止 1:運転 2:異常']],
+  cal:[['cStopDly',30,'停止遅延ステップ']],prev:{cStopDly:20},
+  dec:[['stop','運転→停止 [遅延経過]'],['err','運転→異常 [PumpErr]'],['rec','異常→停止 [復帰]'],['def','PumpMode 範囲外ガード']],
+  mc:[['start','停止→運転 [FanOn AND NOT PumpErr]',['FanOn','NOT PumpErr'],v=>v[0]&&v[1]]],
+  step(i,k,c,s){s.m??=0;s.t??=0;
+   if(s.m===0){if(c.M('start',[!!i.FanOn,!i.PumpErr])){s.m=1;s.t=0}}
+   else if(s.m===1){if(c.D('err',!!i.PumpErr))s.m=2;else{s.t=i.FanOn?0:s.t+1;if(c.D('stop',s.t>=k.cStopDly))s.m=0}}
+   else if(c.D('rec',!i.PumpErr))s.m=0;
+   return{PumpMode:c.D('def',s.m>2)?0:s.m}},
+  auto:[['運転開始',{FanOn:[0,1,1,1]}],['異常で始動しない',{FanOn:[1,1],PumpErr:[1,1]}],['運転中に異常、その後復帰',{FanOn:[1,1,1,1,0],PumpErr:[0,1,1,0,0]}]],
+  gap:{'D:stop:T':['時間切れ','運転中に FanOn=0 を cStopDly（30）ステップ続けると通ります。'],'D:def:T':['到達不能','PumpMode は 0〜2 しか取らないため、どの入力でも通りません。']}}
+};
+const S={tab:'model',sel:'FanReqJudge',tests:{},focus:null,sheet:0};
+const cur=()=>S.tests[S.tab], def=t=>DEFS[t.id];
+
+/* ===== 実行とカバレッジ ===== */
+function simulate(d,t,p,hit,prev){
+ const cal={...Object.fromEntries(d.cal.map(c=>[c[0],c[1]])),...(prev?d.prev:{})};
+ const c={D(id,b){hit?.add(`D:${id}:${b?'T':'F'}`);return b},
+  M(id,v){const f=d.mc.find(m=>m[0]===id)[3],r=!!f(v);if(hit){hit.add(`D:${id}:${r?'T':'F'}`);v.forEach((b,i)=>{hit.add(`C:${id}.${i}:${b?'T':'F'}`);const w=[...v];w[i]=!b;if(!!f(w)!==r)hit.add(`m:${id}.${i}:${b?'T':'F'}`)})}return r}};
+ const st={},out={},old={};d.out.forEach(o=>out[o[0]]=[]);d.old.forEach(o=>old[o[0]]=[]);
+ for(let k=0;k<p.n;k++){const i={};d.inp.forEach(s=>i[s[0]]=p.inp[s[0]][k]);
+  d.old.forEach(([o])=>{const m=t.map[o];i[o]=m?(k?out[m][k-1]:p.init[o]):p.inp[o][k];old[o].push(i[o])});
+  const r=d.step(i,cal,c,st);for(const o in out)out[o].push(r[o])}
+ return{out,old}}
+function objectives(d){const a=[];
+ d.dec.forEach(([id,n])=>['T','F'].forEach(b=>a.push({k:`D:${id}:${b}`,g:'Decision',n:`${n} = ${b==='T'?'真':'偽'}`})));
+ d.mc.forEach(([id,n,cs])=>{['T','F'].forEach(b=>a.push({k:`D:${id}:${b}`,g:'Decision',n:`${n} = ${b==='T'?'真':'偽'}`}));
+  cs.forEach((x,i)=>{['T','F'].forEach(b=>a.push({k:`C:${id}.${i}:${b}`,g:'Condition',n:`${x} = ${b==='T'?'真':'偽'}`}));a.push({k:`X:${id}.${i}`,g:'MC/DC',n:`${x} が単独で結果を変える`})})});return a}
+function measure(d,t){const hit=new Set();t.pats.forEach(p=>simulate(d,t,p,hit));
+ objectives(d).forEach(o=>{if(o.k[0]==='X'){const b=o.k.slice(2);if(hit.has(`m:${b}:T`)&&hit.has(`m:${b}:F`))hit.add(o.k)}});return hit}
+function covOf(t,g){const os=objectives(def(t)).filter(o=>!g||o.g===g),ex=os.filter(o=>t.excl[o.k]&&!t.hit?.has(o.k)).length,tot=os.length-ex,met=t.hit?os.filter(o=>t.hit.has(o.k)).length:0;return{tot,met,ex,pc:t.hit&&tot?Math.floor(met/tot*100):null}}
+const same=(t,a,b)=>Math.abs(a-b)<=def(t).tol+1e-9;
+function verdict(t,p){if(!p.res)return'未実行';let n=0,ng=0;for(const o in p.exp)p.exp[o].forEach((e,k)=>{if(e!=null){n++;if(!same(t,e,p.res.out[o][k]))ng++}});return!n?'期待値なし':ng?'NG':'OK'}
+const judged=p=>Object.values(p.exp).flat().filter(v=>v!=null).length, steps=p=>Object.values(p.exp).flat().length;
+/* ===== 区間。値はステップごとの配列で持ち、表示と入力だけ区間単位にする ===== */
+const lin=(a,b,n,int)=>[...Array(n).keys()].map(i=>{const v=n>1?a+(b-a)*i/(n-1):a;return int?Math.round(v):v});
+const near=(x,y)=>x===y||(x!=null&&y!=null&&Math.abs(x-y)<1e-6);
+function segs(a){const c=[];let i=0;while(i<a.length){c.push(i);let j=i+1;while(j<a.length&&near(a[j],a[i]))j++;
+  if(j===i+1&&a[i]!=null&&i+2<a.length&&a[i+1]!=null){const q=a[i+1]-a[i];while(j<a.length&&a[j]!=null&&near(a[j]-a[j-1],q))j++;if(j-i<3)j=i+1}i=j}return c}
+function cutsOf(p){const s=new Set([0,...p.user]);Object.values(p.inp).forEach(a=>{const c=segs(a);if(c.length<=12)c.forEach(x=>s.add(x))});Object.values(p.exp).forEach(a=>{const c=segs(a);if(c.length<=6)c.forEach(x=>s.add(x))});return[...s].filter(x=>x<p.n).sort((x,y)=>x-y)}
+const endOf=(p,a)=>(p.cuts.find(c=>c>a)??p.n)-1;
+function segText(d,a,i,j){const v=a.slice(i,j+1);if(v.every(x=>x==null))return'';if(v.some(x=>x==null))return'一部空欄';if(v.every(x=>near(x,v[0])))return fmt(v[0]);const l=lin(v[0],v[v.length-1],v.length,!d.tol);return fmt(v[0])+(v.every((x,k)=>near(x,l[k]))?'→':'…')+fmt(v[v.length-1])}
+function syncPrev(t){const d=def(t);t.pats.forEach(p=>{const r=t.base==='prev'?simulate(d,t,p,null,true).out:null;for(const o in p.exp)for(let k=0;k<p.n;k++)if(p.org[o][k]!=='hand'){p.exp[o][k]=r?Math.round(r[o][k]*1000)/1000:null;p.org[o][k]=r?'prev':''}p.cuts=cutsOf(p)})}
+
+/* ===== 操作 ===== */
+function openTest(id){if(!S.tests[id]){const d=DEFS[id],m={};d.old.forEach(([o])=>m[o]=d.out.find(x=>x[0]===o.replace(OLD,''))?.[0]||'');S.tests[id]={id,pats:[],sel:0,map:m,hit:null,covKind:'',excl:{},view:'pat',seq:1,base:'new'}}S.tab=S.sel=id;render()}
+function mkPat(t,name,src,n,inp={}){const d=def(t),p={no:t.seq++,name,src,n,inp:{},init:{},exp:{},org:{},user:[],cuts:[0],res:null,hint:''};
+ d.inp.forEach(s=>p.inp[s[0]]=inp[s[0]]?[...inp[s[0]]]:rep(s[4],n));d.old.forEach(o=>{p.init[o[0]]=o[2];p.inp[o[0]]=rep(o[2],n)});d.out.forEach(o=>{p.exp[o[0]]=rep(null,n);p.org[o[0]]=rep('',n)});t.pats.push(p);return p}
+function dirty(t,p){(p?[p]:t.pats).forEach(x=>x.res=null);t.hit=null;t.covKind=''}
+function resize(p,n){n=Math.max(1,Math.min(1000,n|0));for(const s in p.inp){const a=p.inp[s];while(a.length<n)a.push(a[a.length-1]);a.length=n}for(const o in p.exp){const a=p.exp[o];while(a.length<n)a.push(null);a.length=n;const g=p.org[o];while(g.length<n)g.push('');g.length=n}p.user=p.user.filter(c=>c<n);p.n=n}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function progress(title,lines){const g=$('#dlg');g.innerHTML=`<div class="dt">${title}</div><div class="db"><div class="log" role="log"></div></div>`;g.oncancel=e=>e.preventDefault();g.showModal();for(const l of lines){g.querySelector('.log').textContent+=l+'\n';await wait(320)}g.oncancel=null;g.close()}
+const acts={
+ tab(v){S.tab=v;if(v!=='model')S.sel=v;render()},
+ sel(v){S.sel=v;S.tab='model';render()},
+ open(v){openTest(v)},
+ view(v){cur().view=v;render()},
+ pick(v){cur().sel=+v;S.focus=null;render()},
+ file(){toast('試作ではモデルは固定です。本番ではここで .slx / .mdl を選びます。')},
+ async auto(){const t=cur(),d=def(t);const had=t.pats.filter(p=>p.src==='自動').length;
+  if(had&&!await ask('自動パターンを作り直しますか？',`自動で作った${had}件は、入力済みの期待値ごと置き換わります。手動で追加したパターンは残ります。`,'作り直す'))return;
+  await progress('テストパターンを自動作成中',['ライブラリを開く（コールバックで適合定数を読み込み）','ハーネスを作成','  サブシステムを切り出し: '+t.id,...d.old.filter(o=>t.map[o[0]]).map(o=>`  Unit Delay を接続: ${t.map[o[0]]} → ${o[0]}`),'Design Verifier で解析（目標 MC/DC）',`  ${d.auto.length}件のパターンを取り込み`]);
+  t.pats=t.pats.filter(p=>p.src!=='自動');const man=t.pats;t.pats=[];d.auto.forEach(([n,i])=>mkPat(t,n,'自動',Object.values(i)[0]?.length||3,i));const autos=t.pats;t.hit=measure(d,t);t.covKind='生成時の見込み';t.pats=[...autos,...man];if(man.length){dirty(t)}t.sel=0;t.view='pat';render()},
+ add(v){const t=cur(),d=def(t);const o=v&&objectives(d).find(x=>x.k===v);const p=mkPat(t,o?o.n:'手動パターン','手動',100);if(o)p.hint=`ねらい: ${o.n}。${d.gap[v]?.[1]||''}`;t.sel=t.pats.length-1;t.view='pat';dirty(t,p);render()},
+ dup(){const t=cur(),s=t.pats[t.sel],p=JSON.parse(JSON.stringify(s));p.no=t.seq++;p.src='手動';p.name+=' のコピー';for(const o in p.exp){p.exp[o]=rep(null,p.n);p.org[o]=rep('',p.n)}t.pats.push(p);t.sel=t.pats.length-1;dirty(t,p);render()},
+ async del(){const t=cur(),p=t.pats[t.sel];if(!await ask('パターンを削除しますか？',`「${p.name}」と入力済みの期待値を削除します。元に戻せません。`,'削除する'))return;t.pats.splice(t.sel,1);t.sel=Math.max(0,t.sel-1);dirty(t,{});render()},
+ base(v){const t=cur();t.base=v;t.pats.forEach(p=>p.res=null);render();if(v==='prev')toast('前の版のモデルの出力を期待値に入れました。仕様が変わった区間だけ直してください。')},
+ cut(v){const t=cur(),p=t.pats[t.sel],k=v===undefined?Number($('#cutat').value):+v;if(!Number.isInteger(k)||k<1||k>=p.n){toast(`1〜${p.n-1} のステップを入れてください。`);return}p.user.push(k);S.focus=null;render()},
+ uncut(v){const t=cur(),p=t.pats[t.sel],a=+v,b=endOf(p,a);p.user=p.user.filter(c=>c!==a);for(const s in p.inp)p.inp[s].fill(p.inp[s][a-1],a,b+1);for(const o in p.exp){p.exp[o].fill(p.exp[o][a-1],a,b+1);p.org[o].fill(p.org[o][a-1],a,b+1)}dirty(t,p);render()},
+ async run(){const t=cur(),d=def(t);await progress('実行中',['ハーネスへパターンを設定',...t.pats.map(p=>`  No.${p.no} ${p.name}（${p.n}ステップ）`).slice(0,8),'期待値と照合','カバレッジを収集']);
+  t.pats.forEach(p=>p.res=simulate(d,t,p));t.hit=measure(d,t);t.covKind='実測';const ng=t.pats.findIndex(p=>verdict(t,p)==='NG');if(ng>=0)t.sel=ng;t.view='pat';render()},
+ async excl(v){const t=cur(),o=objectives(def(t)).find(x=>x.k===v);const r=await ask('この目的を除外しますか？',`${o.n}。除外すると100%の分母から外れ、理由がレポートに載ります。`,'除外する',true);if(r){t.excl[v]=r;render()}},
+ unex(v){delete cur().excl[v];render()},
+ report(){S.sheet=0;report()}, sheet(v){S.sheet=+v;report()},
+ xls(){toast('試作ではファイルを出力しません。本番ではここで .xlsx を保存します。')},
+ close(){$('#dlg').close()},
+ demo(){const t=cur(),d=def(t);t.pats.forEach((p,i)=>{const r=simulate(d,t,p).out;for(const o in r)r[o].forEach((x,k)=>{if(p.exp[o][k]==null){p.exp[o][k]=Math.round(x*1000)/1000;p.org[o][k]='hand'}});if(!i){const o=d.out[d.out.length-1][0];p.exp[o][p.n-1]=Math.round(r[o][p.n-1]*1000)/1000+(d.tol?5:1);p.org[o][p.n-1]='hand'}p.res=null});dirty(t);render();toast('期待値を入れました。No.1 の最後のステップだけ、わざと間違えています。')},
+ reset(){location.reload()}
+};
+function ask(title,body,ok,reason){return new Promise(res=>{const g=$('#dlg');g.innerHTML=`<div class="dt">${esc(title)}</div><form class="db" method="dialog" style="max-width:460px"><p>${esc(body)}</p>${reason?'<label style="display:block;margin-top:12px">理由<textarea required rows="3" style="width:100%;display:block;margin-top:4px"></textarea></label>':''}<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn" value="" formnovalidate>やめる</button><button class="btn next" value="1">${esc(ok)}</button></div></form>`;
+ g.returnValue='';g.onclose=()=>{g.onclose=null;res(g.returnValue==='1'?(reason?g.querySelector('textarea').value.trim()||false:true):false)};g.showModal()})}
+let tt;function toast(m){const e=$('#toast');if($('#dlg').open)$('#dlg').append(e);else document.body.append(e);e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3800)}
+
+/* ===== 表示 ===== */
+function status(id){const t=S.tests[id];if(!t||!t.pats.length)return'';if(t.pats.some(p=>!p.res))return'作成中';const v=t.pats.map(p=>verdict(t,p));const c=covOf(t);return v.includes('NG')?'<span class="v NG">✕ NG</span>':v.every(x=>x==='OK')&&c.pc===100?'<span class="v OK">✓ 完了</span>':'未達あり'}
+function render(){
+ if(cur())syncPrev(cur());
+ const f=document.activeElement?.dataset?.k, sc=[...document.querySelectorAll('.detail,.plist,.cov,.canvas')].map(e=>[e.className,e.scrollLeft,e.scrollTop]);
+ $('#top').innerHTML=`<b>MIL単体テスト</b><div role="tablist"><button class="tab" role="tab" data-a="tab" data-v="model" aria-selected="${S.tab==='model'}">モデル</button>${Object.keys(S.tests).map(i=>`<button class="tab" role="tab" data-a="tab" data-v="${i}" aria-selected="${S.tab===i}">${i}</button>`).join('')}</div><span class="file mono">EngCool_Lib.slx</span><button class="btn s" data-a="file" style="margin-left:10px">モデルを開く</button>`;
+ $('#tree').innerHTML=`<h2>モデル構成</h2><div class="n">EngCool_Lib</div><div class="n l1">CoolCtrl</div>${Object.keys(DEFS).map(i=>`<button class="l2 ${S.sel===i?'on':''}" data-a="${S.tests[i]?'tab':'sel'}" data-v="${i}" data-sub="${i}">${i}<small>${status(i)}</small></button>`).join('')}`;
+ $('#view').innerHTML=S.tab==='model'?modelHtml():testHtml(cur());
+ const t=cur();$('#proto').innerHTML=`<b>試作</b><span>MATLABには未接続。結果もカバレッジもダミーモデルの計算値です。</span><button data-a="demo" ${t?.pats.length?'':'disabled'}>空欄の期待値をまとめて入れる</button><button data-a="reset">最初からやり直す</button>`;
+ sc.forEach(([c,l,tp])=>{const e=document.getElementsByClassName(c)[0];if(e){e.scrollLeft=l;e.scrollTop=tp}});
+ if(f){const e=document.querySelector(`[data-k="${CSS.escape(f)}"]`);if(e){e.focus();e.select?.()}}
+}
+function modelHtml(){
+ const b=(id,x,y,w,h,ins,outs)=>`<g class="blk ${S.sel===id?'on':''}" data-sub="${id}" data-a="sel" data-v="${id}" tabindex="0" role="button" aria-label="${id} ${DEFS[id].jp}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/><text x="${x+w/2}" y="${y+h+18}" text-anchor="middle" font-weight="700">${id}</text><text x="${x+w/2}" y="${y+h/2+4}" text-anchor="middle">${DEFS[id].jp}</text>${ins.map(([n,dy])=>`<text class="sg" x="${x+6}" y="${y+dy+4}">${n}</text>`).join('')}${outs.map(([n,dy])=>`<text class="sg" x="${x+w-6}" y="${y+dy+4}" text-anchor="end">${n}</text>`).join('')}</g>`;
+ const port=(n,x,y)=>`<rect x="${x}" y="${y-10}" width="34" height="20" rx="10" fill="#fff" stroke="#1c2826"/><text class="sg" x="${x+17}" y="${y+25}" text-anchor="middle">${n}</text>`;
+ const z=(x,y)=>`<rect x="${x}" y="${y-13}" width="36" height="26" fill="#fff" stroke="#7a8783"/><text class="sg" x="${x+18}" y="${y+4}" text-anchor="middle">1/z</text>`;
+ const w=(d,o)=>`<path class="wire ${o||''}" d="${d}" ${o?'':'marker-end="url(#ar)"'}/>`;
+ const d=DEFS[S.sel];
+ return `<div class="model"><div class="strip"><span class="mono">EngCool_Lib / CoolCtrl</span><span class="mute">ブロックを右クリックすると単体テストを作成できます</span></div>
+ <div class="canvas"><svg viewBox="0 0 1040 450"><defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#1c2826"/></marker></defs>
+ ${w('M64 90H150')}${w('M340 90H380V160H430')}${w('M64 215H430')}${w('M64 270H430')}${w('M640 175H760')}${w('M690 175V80H960')}${w('M64 405H725V225H760')}${w('M930 200H960')}
+ ${w('M340 105H360V178H262','old')}${w('M226 178H130V110H150','old')}${w('M640 260H665V362H553','old')}${w('M517 362H400V295H430','old')}
+ ${z(226,178)}${z(517,362)}
+ ${port('ThwRaw',30,90)}${port('AcSw',30,215)}${port('VehSpd',30,270)}${port('PumpErr',30,405)}${port('FanOn',960,80)}${port('PumpMode',960,200)}
+ ${b('TempFilter',150,60,190,70,[['Raw',30],['old',50]],[['Flt',30]])}${b('FanReqJudge',430,140,210,170,[['ThwFlt',20],['AcSw',75],['VehSpd',130],['old ×2',155]],[['FanOn',35],['DlyCnt',120]])}${b('PumpState',760,150,170,100,[['FanOn',25],['PumpErr',75]],[['Mode',50]])}
+ </svg></div>
+ <div class="strip foot"><b>${S.sel}</b><span>${d.jp}</span><span class="mute">入力 ${d.inp.length} / 前回値 ${d.old.length} / 適合定数 ${d.cal.length} / 出力 ${d.out.length}　${d.kind}</span><button class="btn next" style="margin-left:auto" data-a="open" data-v="${S.sel}">${S.tests[S.sel]?'単体テストを開く':'単体テストを作成'}</button></div></div>`}
+function testHtml(t){
+ const has=t.pats.length>0,b=t.pats.filter(p=>!judged(p)).length,ran=has&&t.pats.every(p=>p.res),c=covOf(t),ng=t.pats.filter(p=>verdict(t,p)==='NG').length;
+ const nx=!has?'auto':!ran?(b?'':'run'):ng||c.pc<100||b?'':'report';
+ const msg=!has?'入出力を読み取りました。次はパターンの作成です。':!ran?(b?`期待値が1つもないパターン: ${b}件`:'実行できます。'):ng?`NG ${ng}件。赤いマスを確認してください。`:c.pc<100?`カバレッジ ${c.pc}%。未達の目的を確認してください。`:b?`期待値が1つもないパターン: ${b}件`:'全パターン一致、カバレッジ100%。レポートを出力できます。';
+ const bt=(a,l,dis)=>`<button class="btn ${nx===a?'next':''}" data-a="${a}" ${dis?'disabled':''}>${l}</button>`;
+ return `<div class="test"><div class="strip"><div class="seg"><button data-a="view" data-v="pat" aria-pressed="${t.view==='pat'}">パターン</button><button data-a="view" data-v="io" aria-pressed="${t.view==='io'}">入出力</button></div>${bt('auto','テストパターン自動作成')}${bt('add','テストパターン追加')}${bt('run','実行',!has)}${bt('report','テストレポート',!ran)}<span class="next-msg">${msg}</span></div>
+ ${t.view==='io'?ioHtml(t):`<div class="work"><div class="plist"><div class="base"><span>期待値の作り方</span><div class="seg"><button data-a="base" data-v="new" aria-pressed="${t.base==='new'}">新規</button><button data-a="base" data-v="prev" aria-pressed="${t.base==='prev'}">変更</button></div><small class="mute">${t.base==='prev'?'前の版の出力を入れ、変わった区間だけ直します':'変化点の区間だけ入れます。空欄は判定しません'}</small></div>${t.pats.map((p,i)=>{const v=verdict(t,p);return`<button class="pit ${i===t.sel?'on':''}" data-a="pick" data-v="${i}"><span class="mono">${p.no}</span><span>${esc(p.name)}</span><span class="v ${v==='OK'||v==='NG'?v:'no'}">${v==='OK'?'✓ OK':v==='NG'?'✕ NG':v}</span><small>${p.src}・${p.n}ステップ・判定 ${Math.round(judged(p)/steps(p)*100)}%</small></button>`}).join('')||'<p class="mute" style="padding:12px">パターンはまだありません</p>'}</div>
+ <div class="detail">${has?gridHtml(t):`<div class="empty"><h3>${t.id} のテストパターンを作ります</h3><p>MC/DC 100% を目標に、Design Verifier がパターンを作ります。足りない分は後から手で追加できます。</p><button class="btn next" data-a="auto">テストパターン自動作成</button></div>`}</div>${covHtml(t)}</div>`}</div>`}
+function gridHtml(t){
+ const d=def(t),p=t.pats[t.sel],cs=p.cuts,N=cs.length;
+ const sec=n=>`<tr class="sec"><th colspan="2">${n}</th><td colspan="${N}"></td></tr>`;
+ const cell=(kind,s,a,l)=>{const arr=(kind==='inp'?p.inp:p.exp)[s],b=endOf(p,a),pv=kind==='exp'&&p.org[s].slice(a,b+1).every(x=>x==='prev');return`<td class="st ${pv?'pv':''}"><input data-k="${kind}|${s}|${a}" value="${segText(d,arr,a,b)}" aria-label="${s} ${l||''} ステップ${a}から${b}"></td>`};
+ let h='<tr class="hd"><th class="c1">ステップ</th><th class="c2">初期値</th>'+cs.map(a=>{const b=endOf(p,a);return`<th class="st">${a===b?a:a+'–'+b}${a?`<button class="x" data-a="uncut" data-v="${a}" aria-label="ステップ${a}の区切りをなくす" title="前の区間とまとめる">×</button>`:''}</th>`}).join('')+'</tr>';
+ const inRow=(s,u)=>`<tr><th class="c1 mono">${s} <span class="mute">${u||''}</span></th><td class="c2"></td>${cs.map(a=>cell('inp',s,a)).join('')}</tr>`;
+ h+=sec('入力')+d.inp.map(s=>inRow(s[0],s[5])).join('');
+ if(d.old.length)h+=sec('前回値（Unit Delay で戻す）')+d.old.map(([o])=>t.map[o]?`<tr><th class="c1 mono" title="${t.map[o]} の前回値">${o}</th><td class="c2"><input data-k="init|${o}|0" value="${fmt(p.init[o])}" aria-label="${o} の初期値"></td>${cs.map(a=>`<td class="st auto">${p.res?segText(d,p.res.old[o],a,endOf(p,a)):'自動'}</td>`).join('')}</tr>`:inRow(o)).join('');
+ h+=sec('出力')+d.out.map(([o])=>`<tr><th class="c1"><span class="mono">${o}</span> 期待値</th><td class="c2"></td>${cs.map(a=>cell('exp',o,a,'期待値')).join('')}</tr><tr><th class="c1"><span class="mono">${o}</span> 実測値</th><td class="c2"></td>${cs.map(a=>{const b=endOf(p,a);let n=0;if(p.res)for(let k=a;k<=b;k++)if(p.exp[o][k]!=null&&!same(t,p.exp[o][k],p.res.out[o][k]))n++;return`<td class="st ${n?'ng':p.res?'':'auto'}" ${n?`title="${n}ステップ不一致"`:''}>${p.res?(n?'✕ ':'')+segText(d,p.res.out[o],a,b):''}</td>`}).join('')}</tr>`).join('');
+ return `<div class="dh"><input class="nm" data-k="name||0" value="${esc(p.name)}" aria-label="パターン名"><span class="mute">${p.src}</span><label>ステップ数 <input class="num" data-k="n||0" inputmode="numeric" value="${p.n}"></label><label>ステップ <input class="num" id="cutat" inputmode="numeric"> で</label><button class="btn s" data-a="cut">区切る</button><button class="btn s" data-a="dup">複製</button><button class="btn s" data-a="del">削除</button></div>${p.hint?`<div class="hint">${esc(p.hint)}</div>`:''}<table class="g">${h}</table>
+ <p class="tips">1マスの値は区間の全ステップに入ります。増減は <b class="mono">1>50</b> のように書くと直線になります。</p>
+ <div class="wv"><div class="wh"><b>波形</b><span><i class="e"></i>期待値</span><span><i></i>入力・実測値</span><span class="mute">クリックした位置で区間を区切れます</span></div>${d.out.map(o=>chart(t,p,o[0],p.exp[o[0]],p.res?.out[o[0]]||[],78)).join('')}${d.inp.map(s=>chart(t,p,s[0],[],p.inp[s[0]],40)).join('')}</div>`}
+function chart(t,p,o,e,a,H){
+ const all=[...e,...a].filter(v=>v!=null);let lo=Math.min(...all),hi=Math.max(...all);if(!all.length){lo=0;hi=1}if(hi-lo<1e-9){hi=Math.max(hi,lo+1);if(lo>0&&lo<=1)lo=0}
+ const y=v=>H-7-(v-lo)/(hi-lo)*(H-14),path=s=>{let r='',pen=false;s.forEach((v,k)=>{if(v==null){pen=false;return}r+=`${pen?'L':'M'}${k} ${y(v)}H${k+1}`;pen=true});return r};
+ const ng=a.map((v,k)=>e[k]!=null&&!same(t,e[k],v)?k:-1).filter(k=>k>=0),line='fill="none" vector-effect="non-scaling-stroke"';
+ return `<div class="wr"><div class="wl"><span class="mono">${o}</span>${ng.length?`<span class="v NG">✕ ${ng.length}ステップ不一致</span>`:''}</div><div class="wy mono" style="height:${H}px"><span>${fmt(hi)}</span><span>${fmt(lo)}</span></div><div class="wp" data-o="${o}"><svg viewBox="0 0 ${p.n} ${H}" preserveAspectRatio="none" height="${H}" role="img" aria-label="${o} の波形。不一致 ${ng.length}ステップ">${ng.map(k=>`<rect x="${k}" y="0" width="1.02" height="${H}" fill="#fbd3d1"/>`).join('')}${p.cuts.slice(1).map(c=>`<path d="M${c} 0V${H}" ${line} stroke="#c9d0cc" stroke-dasharray="3 3"/>`).join('')}<path d="${path(e)}" ${line} stroke="var(--exp)" stroke-width="6"/><path d="${path(a)}" ${line} stroke="var(--act)" stroke-width="2"/></svg><i class="cur"></i></div></div>`}
+function covHtml(t){
+ const d=def(t);if(!t.pats.length)return'<div class="cov"><h3>カバレッジ</h3><p class="mute">パターンを作ると表示します</p></div>';
+ if(!t.hit)return'<div class="cov"><h3>カバレッジ</h3><p class="mute">パターンが変わったため未計測です。実行すると計測します。</p></div>';
+ const mt=(g,goal)=>{const c=covOf(t,g);return`<div class="m ${goal?'goal':''}"><div><span>${g}</span><b>${c.pc??'—'}%</b></div><div class="t"><i style="width:${c.pc||0}%"></i></div><div class="mute"><span>${c.met} / ${c.tot}</span><span>${c.ex?`除外 ${c.ex}`:''}</span></div></div>`};
+ const un=objectives(d).filter(o=>!t.hit.has(o.k)&&!t.excl[o.k]),ex=objectives(d).filter(o=>t.excl[o.k]&&!t.hit.has(o.k));
+ return `<div class="cov"><h3>カバレッジ <span class="tag ${t.covKind==='実測'?'x':''}">${t.covKind}</span></h3>${mt('MC/DC',1)}${mt('Condition')}${mt('Decision')}<h3 style="margin-top:16px">未達の目的 ${un.length}件</h3>${un.length?'':'<p class="mute">ありません</p>'}
+ ${un.map(o=>{const g=d.gap[o.k],r=g?.[0]==='到達不能';return`<div class="ob"><b>${esc(o.n)}</b> ${g?`<span class="tag">${g[0]}</span>`:''}<p>${g?.[1]||''}</p>${r?'':`<button class="btn s" data-a="add" data-v="${o.k}">パターンを追加</button> `}<button class="btn s" data-a="excl" data-v="${o.k}">除外する</button></div>`}).join('')}
+ ${ex.length?`<h3 style="margin-top:16px">除外した目的</h3>${ex.map(o=>`<div class="ob"><b>${esc(o.n)}</b><p>理由: ${esc(t.excl[o.k])}</p><button class="btn s" data-a="unex" data-v="${o.k}">除外をやめる</button></div>`).join('')}`:''}</div>`}
+function ioHtml(t){const d=def(t);const tb=(h,r)=>`<table class="tb"><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(y=>`<td>${y}</td>`).join('')}</tr>`).join('')}</table>`,m=x=>`<span class="mono">${x}</span>`;
+ return `<div class="io"><h3>入力</h3>${tb(['信号名','型','最小','最大','単位'],d.inp.map(s=>[m(s[0]),s[1],s[2],s[3],s[5]]))}
+ ${d.old.length?`<h3>前回値</h3><p class="mute" style="margin-bottom:6px">信号名に old（小文字）を含む入力です。選んだ出力を Unit Delay で戻します。</p>${tb(['信号名','型','初期値','戻す出力'],d.old.map(o=>[m(o[0]),o[1],o[2],`<select data-map="${o[0]}" aria-label="${o[0]} に戻す出力">${d.out.map(x=>`<option ${t.map[o[0]]===x[0]?'selected':''}>${x[0]}</option>`).join('')}<option value="" ${t.map[o[0]]?'':'selected'}>戻さない（手で入力）</option></select>`]))}`:''}
+ <h3>適合定数</h3><p class="mute" style="margin-bottom:6px">EngCool_Param.m から読み込みました。値はこのアプリでは変更しません。</p>${tb(['定数名','値','説明'],d.cal.map(c=>[m(c[0]),Array.isArray(c[1])?m(`[${c[1].join(', ')}]`):c[1],c[2]]))}<h3>出力</h3>${tb(['信号名','型','許容差','単位・意味'],d.out.map(o=>[m(o[0]),o[1],d.tol||'完全一致',o[2]]))}</div>`}
+function report(){
+ const t=cur(),d=def(t),c=covOf(t),v=t.pats.map(p=>verdict(t,p)),tb=(h,r)=>`<table class="tb" style="margin-bottom:18px"><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(x=>`<tr>${x.map(y=>`<td>${y}</td>`).join('')}</tr>`).join('')}</table>`;
+ const sg=['表紙','パターンと結果','全ステップの値','カバレッジ','適合定数'],ok=v.every(x=>x==='OK')&&c.pc===100,js=t.pats.reduce((a,p)=>a+judged(p),0),al=t.pats.reduce((a,p)=>a+steps(p),0),mk=x=>x==='OK'?'<span class="v OK">✓ OK</span>':x==='NG'?'<span class="v NG">✕ NG</span>':x;
+ const org=p=>{const f=Object.values(p.org).flat();return[f.includes('prev')?'前の版':'',f.includes('hand')?'手入力':''].filter(Boolean).join(' + ')||'なし'};
+ const body=[()=>tb(['項目','内容'],[['モデル','EngCool_Lib.slx / CoolCtrl / '+t.id],['総合判定',ok?'<span class="v OK">✓ 合格</span>':'<span class="v NG">✕ 未達あり</span>'],['パターン',`${v.length}件（自動 ${t.pats.filter(p=>p.src==='自動').length} / 手動 ${t.pats.filter(p=>p.src==='手動').length}）`],['一致 / 不一致 / 期待値なし',`${v.filter(x=>x==='OK').length} / ${v.filter(x=>x==='NG').length} / ${v.filter(x=>x==='期待値なし').length}`],['判定した範囲',`${js} / ${al}（出力×ステップ）`],['期待値の作り方',t.base==='prev'?'変更（前の版の出力＋修正）':'新規（手入力）'],...['MC/DC','Condition','Decision'].map(g=>{const x=covOf(t,g);return[g,`${x.pc}%（${x.met}/${x.tot}${x.ex?`、除外 ${x.ex}`:''}）`]}),['実行日時','（本番で記録）'],['MATLAB / モデルの版','（本番で記録）']]),
+ ()=>t.pats.map((p,i)=>`<h3 style="margin-bottom:4px">No.${p.no} ${esc(p.name)}　${mk(v[i])}</h3><p class="mute" style="margin-bottom:4px">${p.src}・${p.n}ステップ・期待値: ${org(p)}</p>`+tb(['区分','信号',...p.cuts.map(a=>{const b=endOf(p,a);return a===b?a:a+'–'+b})],[...d.inp.map(s=>['入力',s[0],...p.cuts.map(a=>segText(d,p.inp[s[0]],a,endOf(p,a)))]),...d.out.flatMap(([o])=>[['期待値',o,...p.cuts.map(a=>segText(d,p.exp[o],a,endOf(p,a))||'判定なし')],['実測値',o,...p.cuts.map(a=>{const b=endOf(p,a),x=segText(d,p.res.out[o],a,b);return p.exp[o].slice(a,b+1).some((e,k)=>e!=null&&!same(t,e,p.res.out[o][a+k]))?`<span class="v NG">✕ ${x}</span>`:x})]])])).join(''),
+ ()=>{const cols=[...d.inp.map(s=>[s[0],p=>p.inp[s[0]]]),...d.out.flatMap(([o])=>[[o+' 期待',p=>p.exp[o]],[o+' 実測',p=>p.res.out[o]]])];return tb(['No','ステップ',...cols.map(x=>x[0])],t.pats.flatMap(p=>[...Array(p.n).keys()].map(k=>[p.no,k,...cols.map(x=>fmt(x[1](p)[k]))])))},
+ ()=>tb(['種別','目的','結果','除外の理由'],objectives(d).map(o=>[o.g,esc(o.n),t.hit.has(o.k)?'<span class="v OK">✓ 達成</span>':t.excl[o.k]?'除外':'<span class="v NG">✕ 未達</span>',esc(t.excl[o.k])])),
+ ()=>tb(['定数名','値','説明','読み込み元'],d.cal.map(x=>[x[0],Array.isArray(x[1])?x[1].join(', '):x[1],x[2],'EngCool_Param.m']))][S.sheet]();
+ const g=$('#dlg');g.innerHTML=`<div class="dt"><span>テストレポートのプレビュー: ${t.id}</span><button class="btn s" data-a="close">閉じる</button></div><div class="xl">${body}</div><div class="xt" role="tablist">${sg.map((x,i)=>`<button class="sh" role="tab" aria-selected="${i===S.sheet}" data-a="sheet" data-v="${i}">${x}</button>`).join('')}<button class="btn next s" style="margin-left:auto" data-a="xls">Excelに保存</button></div>`;if(!g.open)g.showModal()}
+
+/* ===== イベント ===== */
+let pd=false,pend=false;
+const later=()=>{if(pd)pend=true;else setTimeout(render,0)};
+addEventListener('pointerdown',e=>{pd=true;if(!e.target.closest('#menu'))$('#menu').hidden=true},true);
+addEventListener('pointerup',()=>setTimeout(()=>{pd=false;if(pend){pend=false;render()}},40),true);
+addEventListener('pointercancel',()=>{pd=false;if(pend){pend=false;render()}},true);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;$('#menu').hidden=true;pend=false;acts[b.dataset.a](b.dataset.v)});
+document.addEventListener('dblclick',e=>{const b=e.target.closest('.blk');if(b)openTest(b.dataset.sub)});
+function menu(id,x,y){S.sel=id;if(S.tab==='model')render();const m=$('#menu');m.innerHTML=`<button role="menuitem" data-a="open" data-v="${id}">${S.tests[id]?'単体テストを開く':'単体テストを作成'}</button><button role="menuitem" disabled>MATLABで表示（試作では不可）</button>`;m.hidden=false;m.style.left=Math.min(x,innerWidth-240)+'px';m.style.top=Math.min(y,innerHeight-90)+'px';m.querySelector('button').focus()}
+document.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-sub]');if(!b)return;e.preventDefault();pd=false;const r=b.getBoundingClientRect();menu(b.dataset.sub,e.clientX||r.left+30,e.clientY||r.top+30)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#menu').hidden=true;if(e.key==='Enter'&&e.target.id==='cutat'){acts.cut();return}
+ if(e.target.matches?.('.blk')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openTest(e.target.dataset.sub)}
+ const k=e.target.dataset?.k;if(k&&e.key==='Enter'&&!e.isComposing){e.preventDefault();const[a,s,n]=k.split('|');const all=[...document.querySelectorAll('[data-k]')].filter(x=>x.dataset.k.startsWith(`${a}|${s}|`)),nx=all[all.indexOf(e.target)+1];nx?(nx.focus(),nx.select()):e.target.blur()}});
+document.addEventListener('focusin',e=>{const k=e.target.dataset?.k;if(k){S.focus=k;e.target.select?.()}});
+const NUM='(-?\\d+(?:\\.\\d+)?)',RAMP=new RegExp(`^${NUM}\\s*(?:→|->|>|~)\\s*${NUM}$`);
+function put(d,p,kind,s,a,raw,b=endOf(p,a)){const v=raw.trim().normalize('NFKC'),arr=kind==='inp'?p.inp[s]:p.exp[s],n=b-a+1;let x;
+ if(v===''){if(kind!=='exp')return false;x=rep(null,n)}else{const m=v.match(RAMP);if(m&&kind!=='init')x=lin(+m[1],+m[2],n,!d.tol);else if(Number.isFinite(Number(v)))x=rep(Number(v),n);else return false}
+ if(kind==='init'){p.init[s]=x[0];return true}
+ x.forEach((q,i)=>{arr[a+i]=q;if(kind==='exp')p.org[s][a+i]=v===''?'':'hand'});p.user.push(...[a,b+1].filter(c=>c>0&&c<p.n));return true}
+document.addEventListener('change',e=>{const t=cur(),el=e.target;if(!t)return;
+ if('map'in el.dataset){t.map[el.dataset.map]=el.value;dirty(t);later();return}
+ if(!el.dataset.k)return;const p=t.pats[t.sel],[a,s,k]=el.dataset.k.split('|');
+ if(a==='n'){const n=Number(el.value.normalize('NFKC'));if(Number.isInteger(n)&&n>=1&&n<=1000){resize(p,n);dirty(t,p)}else toast('ステップ数は 1〜1000 で入れてください。');later();return}
+ if(a==='name'){p.name=el.value.trim()||p.name;later();return}
+ if(put(def(t),p,a,s,+k,el.value))a==='exp'?p.res=null:dirty(t,p);else toast('数値か、1>50 のような書き方で入れてください。元の値に戻しました。');later()});
+document.addEventListener('paste',e=>{const k=e.target.dataset?.k;if(!k)return;const[a,s,c]=k.split('|');if(a!=='inp'&&a!=='exp')return;const x=e.clipboardData.getData('text');if(!/[\t\n]/.test(x.trim()))return;e.preventDefault();
+ const t=cur(),d=def(t),p=t.pats[t.sel],rows=[...d.inp.map(i=>['inp',i[0]]),...d.old.filter(o=>!t.map[o[0]]).map(o=>['inp',o[0]]),...d.out.map(o=>['exp',o[0]])],r0=rows.findIndex(r=>r[0]===a&&r[1]===s);let bad=0,over=0;
+ x.replace(/\r/g,'').replace(/\n$/,'').split('\n').forEach((l,i)=>l.split('\t').forEach((v,j)=>{const r=rows[r0+i],q=+c+j;if(!r||q>=p.n){over++;return}if(v.trim()===''&&r[0]==='exp')return;const u=p.user;p.user=[];if(!put(d,p,r[0],r[1],q,v,q))bad++;p.user=u}));dirty(t,p);later();if(bad||over)toast(`ステップ${c}から1マス1ステップで貼り付けました。数値でない ${bad}マスと、範囲外の ${over}マスは入れていません。`)});
+const wpAt=e=>{const w=e.target.closest?.('.wp');if(!w)return null;const b=w.getBoundingClientRect(),t=cur(),p=t.pats[t.sel];return{w,p,k:Math.max(0,Math.min(p.n-1,Math.floor((e.clientX-b.left)/b.width*p.n)))}};
+document.addEventListener('mousemove',e=>{const h=wpAt(e),tip=$('#tip');tip.hidden=!h;document.querySelectorAll('.cur').forEach(c=>{c.style.display=h?'block':'none';if(h)c.style.left=(h.k+.5)/h.p.n*100+'%'});if(!h)return;const o=h.w.dataset.o,x=h.p.exp[o]?`期待値 ${fmt(h.p.exp[o][h.k])||'なし'}　実測値 ${h.p.res?fmt(h.p.res.out[o][h.k]):'未実行'}`:fmt(h.p.inp[o][h.k]);tip.textContent=`ステップ ${h.k}　${x}`;tip.style.left=Math.min(e.clientX+14,innerWidth-270)+'px';tip.style.top=e.clientY+16+'px'});
+document.addEventListener('click',e=>{const h=wpAt(e);if(h&&h.k>0)acts.cut(h.k)});
+render();
+</script>
+</body>
+</html>

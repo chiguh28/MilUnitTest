@@ -1,0 +1,400 @@
+Library {
+  Name "EngCool_Lib"
+  Version 8.5
+  SavedCharacterEncoding "UTF-8"
+  LibraryType "BlockLibrary"
+  System {
+    Name "EngCool_Lib"
+    Block {
+      BlockType SubSystem
+      Name "CoolCtrl"
+      Position [80, 60, 260, 200]
+      Ports [3, 1]
+      SystemSampleTime "cPeriod"
+      System {
+        Name "CoolCtrl"
+        Block {
+          BlockType Inport
+          Name "ThwFlt"
+          Position [30, 70, 60, 84]
+        }
+        Block {
+          BlockType Inport
+          Name "AcSw"
+          Position [30, 120, 60, 134]
+          Port "2"
+        }
+        Block {
+          BlockType Inport
+          Name "VehSpd"
+          Position [30, 170, 60, 184]
+          Port "3"
+        }
+        Block {
+          BlockType SubSystem
+          Name "FanReqJudge"
+          Position [180, 50, 340, 250]
+          Ports [4, 2]
+          System {
+            Name "FanReqJudge"
+          Block {
+            BlockType Inport
+            Name "ThwFlt"
+            Position [30, 40, 60, 54]
+            OutMin "-40"
+            OutMax "150"
+          }
+          Block {
+            BlockType Inport
+            Name "AcSw"
+            Position [30, 120, 60, 134]
+            Port "2"
+            OutDataTypeStr "boolean"
+          }
+          Block {
+            BlockType Inport
+            Name "VehSpd"
+            Position [30, 170, 60, 184]
+            Port "3"
+            OutMin "0"
+            OutMax "200"
+          }
+          Block {
+            BlockType Inport
+            Name "DlyCnt_old"
+            Position [30, 250, 60, 264]
+            Port "4"
+            OutDataTypeStr "uint16"
+          }
+          Block {
+            BlockType Constant
+            Name "On"
+            Position [30, 70, 80, 90]
+            Value "cThwOn"
+          }
+          Block {
+            BlockType RelationalOperator
+            Name "Hot"
+            Position [120, 37, 150, 93]
+            Operator ">="
+          }
+          Block {
+            BlockType Constant
+            Name "Lim"
+            Position [30, 200, 80, 220]
+            Value "cSpdLim"
+          }
+          Block {
+            BlockType RelationalOperator
+            Name "Low"
+            Position [120, 167, 150, 223]
+            Operator "<"
+          }
+          Block {
+            BlockType Logic
+            Name "Or"
+            Position [200, 70, 230, 130]
+            Operator "OR"
+            Ports [2, 1]
+          }
+          Block {
+            BlockType Logic
+            Name "And"
+            Position [280, 85, 310, 205]
+            Operator "AND"
+            Ports [2, 1]
+          }
+          Block {
+            BlockType SubSystem
+            Name "DelayCount"
+            Position [370, 120, 470, 260]
+            Ports [2, 1]
+            System {
+              Name "DelayCount"
+            Block {
+              BlockType Inport
+              Name "Req"
+              Position [30, 40, 60, 54]
+              OutDataTypeStr "boolean"
+            }
+            Block {
+              BlockType Inport
+              Name "DlyCnt_old"
+              Position [30, 100, 60, 114]
+              Port "2"
+              OutDataTypeStr "uint16"
+            }
+            Block {
+              BlockType Constant
+              Name "One"
+              Position [30, 130, 60, 150]
+              Value "1"
+              OutDataTypeStr "uint16"
+            }
+            Block {
+              BlockType Sum
+              Name "Add"
+              Position [110, 98, 140, 142]
+              Ports [2, 1]
+              Inputs "++"
+            }
+            Block {
+              BlockType Constant
+              Name "Max"
+              Position [110, 160, 160, 180]
+              Value "cDelay"
+            }
+            Block {
+              BlockType MinMax
+              Name "Min"
+              Position [190, 105, 220, 175]
+              Ports [2, 1]
+              Inputs "2"
+            }
+            Block {
+              BlockType Constant
+              Name "Zero"
+              Position [190, 190, 220, 210]
+              Value "0"
+            }
+            Block {
+              BlockType Switch
+              Name "Sw"
+              Position [270, 90, 300, 210]
+            }
+            Block {
+              BlockType Outport
+              Name "DlyCnt"
+              Position [350, 143, 380, 157]
+              OutDataTypeStr "uint16"
+            }
+            Line {
+              SrcBlock "DlyCnt_old"
+              SrcPort 1
+              DstBlock "Add"
+              DstPort 1
+            }
+            Line {
+              SrcBlock "One"
+              SrcPort 1
+              Points [20, 0; 0, -9]
+              DstBlock "Add"
+              DstPort 2
+            }
+            Line {
+              SrcBlock "Add"
+              SrcPort 1
+              DstBlock "Min"
+              DstPort 1
+            }
+            Line {
+              SrcBlock "Max"
+              SrcPort 1
+              DstBlock "Min"
+              DstPort 2
+            }
+            Line {
+              SrcBlock "Min"
+              SrcPort 1
+              Points [20, 0; 0, -30]
+              DstBlock "Sw"
+              DstPort 1
+            }
+            Line {
+              SrcBlock "Req"
+              SrcPort 1
+              Points [180, 0; 0, 103]
+              DstBlock "Sw"
+              DstPort 2
+            }
+            Line {
+              SrcBlock "Zero"
+              SrcPort 1
+              Points [25, 0; 0, -10]
+              DstBlock "Sw"
+              DstPort 3
+            }
+            Line {
+              SrcBlock "Sw"
+              SrcPort 1
+              DstBlock "DlyCnt"
+              DstPort 1
+            }
+            }
+          }
+          Block {
+            BlockType Constant
+            Name "D"
+            Position [480, 215, 530, 235]
+            Value "cDelay"
+          }
+          Block {
+            BlockType RelationalOperator
+            Name "Reach"
+            Position [570, 177, 600, 233]
+            Operator ">="
+          }
+          Block {
+            BlockType Outport
+            Name "FanOn"
+            Position [650, 198, 680, 212]
+            OutDataTypeStr "boolean"
+          }
+          Block {
+            BlockType Outport
+            Name "DlyCnt"
+            Position [650, 258, 680, 272]
+            Port "2"
+            OutDataTypeStr "uint16"
+          }
+          Line {
+            SrcBlock "ThwFlt"
+            SrcPort 1
+            DstBlock "Hot"
+            DstPort 1
+          }
+          Line {
+            SrcBlock "On"
+            SrcPort 1
+            DstBlock "Hot"
+            DstPort 2
+          }
+          Line {
+            SrcBlock "VehSpd"
+            SrcPort 1
+            DstBlock "Low"
+            DstPort 1
+          }
+          Line {
+            SrcBlock "Lim"
+            SrcPort 1
+            DstBlock "Low"
+            DstPort 2
+          }
+          Line {
+            SrcBlock "Hot"
+            SrcPort 1
+            Points [20, 0; 0, 20]
+            DstBlock "Or"
+            DstPort 1
+          }
+          Line {
+            SrcBlock "AcSw"
+            SrcPort 1
+            Points [60, 0; 0, -12]
+            DstBlock "Or"
+            DstPort 2
+          }
+          Line {
+            SrcBlock "Or"
+            SrcPort 1
+            Points [20, 0; 0, 15]
+            DstBlock "And"
+            DstPort 1
+          }
+          Line {
+            SrcBlock "Low"
+            SrcPort 1
+            Points [60, 0; 0, -20]
+            DstBlock "And"
+            DstPort 2
+          }
+          Line {
+            SrcBlock "And"
+            SrcPort 1
+            Points [30, 0; 0, 10]
+            DstBlock "DelayCount"
+            DstPort 1
+          }
+          Line {
+            SrcBlock "DlyCnt_old"
+            SrcPort 1
+            Points [250, 0; 0, -32]
+            DstBlock "DelayCount"
+            DstPort 2
+          }
+          Line {
+            SrcBlock "D"
+            SrcPort 1
+            Points [15, 0; 0, -6]
+            DstBlock "Reach"
+            DstPort 2
+          }
+          Line {
+            SrcBlock "Reach"
+            SrcPort 1
+            DstBlock "FanOn"
+            DstPort 1
+          }
+          Line {
+            SrcBlock "DelayCount"
+            SrcPort 1
+            Points [15, 0]
+            Branch {
+              Points [0, 75]
+              DstBlock "DlyCnt"
+              DstPort 1
+            }
+            Branch {
+              DstBlock "Reach"
+              DstPort 1
+            }
+          }
+          }
+        }
+        Block {
+          BlockType UnitDelay
+          Name "Unit Delay"
+          Position [230, 300, 265, 330]
+          Orientation "left"
+          SampleTime "-1"
+        }
+        Block {
+          BlockType Outport
+          Name "FanOn"
+          Position [430, 93, 460, 107]
+        }
+        Line {
+          SrcBlock "ThwFlt"
+          SrcPort 1
+          DstBlock "FanReqJudge"
+          DstPort 1
+        }
+        Line {
+          SrcBlock "AcSw"
+          SrcPort 1
+          Points [60, 0; 0, -2]
+          DstBlock "FanReqJudge"
+          DstPort 2
+        }
+        Line {
+          SrcBlock "VehSpd"
+          SrcPort 1
+          Points [60, 0; 0, -2]
+          DstBlock "FanReqJudge"
+          DstPort 3
+        }
+        Line {
+          SrcBlock "FanReqJudge"
+          SrcPort 1
+          DstBlock "FanOn"
+          DstPort 1
+        }
+        Line {
+          SrcBlock "FanReqJudge"
+          SrcPort 2
+          Points [30, 0; 0, 115]
+          DstBlock "Unit Delay"
+          DstPort 1
+        }
+        Line {
+          SrcBlock "Unit Delay"
+          SrcPort 1
+          Points [-90, 0; 0, -90]
+          DstBlock "FanReqJudge"
+          DstPort 4
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,4 @@
+obj/
+shots/
+*.zip
+testdata/downloaded/
