@@ -18,11 +18,12 @@ UTF-8（BOMなし）、1行1レコード、タブ区切り。文字列中の改�
 | maxtime | Design Verifier の制限時間（秒） |
 | cov | `1` ならカバレッジを取る。前の版の実行では `0` |
 | in | 番号, 名前, 種別(`in`/`old`/`enable`/`trigger`), 型, 最小, 最大, 初期値, fb |
-| out | 番号, 名前 |
+| out | 番号, 名前, 出力ポート番号, バスの中の信号（`Sub.Name` の形。バスでなければ空） |
 | case | No, ステップ数 |
 | u | No, 入力番号, 値の並び |
 
 型は `double single int8…uint32 boolean`、または空（未設定）。空は types でだけ使え、generate / run ではエラーになる。最小・最大は空のことがある。
+`out` はバスを信号ごとに分けた並び。同じポートの行は Bus Creator の入力順に並べ、MATLAB 側は名前でなく順番で対応を取る。
 `in` の番号は 1 からの通し番号。`in`/`old` は Inport の Port 順、`enable`/`trigger` はその後ろ。
 
 ## result.txt

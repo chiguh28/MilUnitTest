@@ -31,7 +31,7 @@ static class Tests
 
     [STAThread] static int Main(string[] a)
     {
-        Console.OutputEncoding = new UTF8Encoding(false); if (a.Length > 1) return UiTest.Go(a[0], a[1]); var data = a[0]; Directory.CreateDirectory(Tmp("")); Files(data); Segments(); Mdl(); Flow(); Sets(); Types(); Svns();
+        Console.OutputEncoding = new UTF8Encoding(false); if (a.Length > 1) return UiTest.Go(a[0], a[1]); var data = a[0]; Directory.CreateDirectory(Tmp("")); Files(data); Segments(); Mdl(); Flow(); Sets(); Types(); Bus(Path.Combine(data, @"..\sample\patterns")); Svns();
         Console.WriteLine(string.Format("{0} tests, {1} failed", n, fail)); return fail == 0 ? 0 : 1;
     }
     static void Files(string dir)
@@ -81,6 +81,21 @@ static class Tests
     static void Sets()
     {
         var s = new Suite(); s.Objs.Add(new Cov { Kind = "Decision", Block = "b", Text = "t" }); s.Totals["Decision"] = new[] { 3, 4 }; s.CovKind = "実測"; Ok("未達", !s.CovFull); s.Totals["Decision"] = new[] { 4, 4 }; Ok("結果が欠けたら合格にしない", !s.CovFull); s.Totals["Condition"] = s.Totals["MCDC"] = new[] { 0, 0 }; Ok("対象なしは合格", s.CovFull); s.Totals["Decision"] = new[] { 3, 4 }; s.Excl[s.Objs[0].Key] = "理由"; Ok("除外で100%", s.CovFull && s.Cover("Decision")[2] == 1);
+    }
+    static void Bus(string dir)
+    {
+        var m = SimModel.Load(Path.Combine(dir, "Sample_Lib.mdl")); Func<string, Suite> S = n => Interface.Build(m, m.Root.Blocks.First(b => b.Name == n)); Func<Suite, string> O = s => string.Join(" ", s.Out.Select(o => o.Name + ":" + o.Type + ":" + o.Port + ":" + o.Elem)), I = s => string.Join(" ", s.In.Select(i => i.Name + ":" + i.Type + ":" + i.Fb));
+        var p1 = S("P1_FanCtrl"); Ok("バスを信号ごとに分ける", O(p1) == "B_FanOn:boolean:1:B_FanOn U2_FanTime:uint16:1:U2_FanTime", O(p1)); Ok("接頭辞から型、_old はバスの中の信号", I(p1) == "S2_Thw:int16:0 B_AcSw:boolean:0 U2_VehSpd:uint16:0 U2_FanTime_old:uint16:2", I(p1)); Ok("整数の許容差は 0", p1.Out.All(o => o.Tol == 0));
+        var p2 = S("P2_PumpCtrl"); Ok("パターン2", O(p2) == "B_PumpReq:boolean:1:B_PumpReq U2_PumpTime:uint16:1:U2_PumpTime U1_PumpDuty:uint8:1:U1_PumpDuty" && p2.In[2].Fb == 2, O(p2));
+        var p3 = S("P3_ValveCtrl"); Ok("内側で作ったバスもたどる", O(p3) == "B_ValveAct:boolean:1:B_ValveAct S2_ValvePos:int16:1:S2_ValvePos" && p3.In[3].Fb == 2, O(p3)); int depth = 0; for (var b = m.Root.All().First(x => x.Name == "RateLimit"); b != null; b = b.Parent.Owner) depth++; Ok("5階層", depth == 5, depth);
+        foreach (var s in new[] { p1, p2, p3 }) Ok("型がすべて決まる", !s.NoType.Any(), string.Join(",", s.NoType));
+        Ok("全部の型の接頭辞", string.Join(",", "B_a U1_a U2_a U4_a S1_a S2_a S4_a a U1a XU1_a".Split(' ').Select(Interface.PrefixType)) == "boolean,uint8,uint16,uint32,int8,int16,int32,,,");
+        var v = MFiles.Read(dir); Ok("見本の周期", Interface.Periods(m, m.Root.Blocks[0], v).Any(q => q.Sec == 0.01)); var j = File.ReadAllText(Job.Write(p1, Tmp("job"), "run", p1.Lib, true)); Ok("出力のポートと要素を渡す", j.Contains("out\t2\tU2_FanTime\t1\tU2_FanTime\n"), j);
+        p1.Out[1].Tol = 3; Store.Save(p1, Tmp("b.xml")); var l = Store.Load(Tmp("b.xml")); Ok("バスの対応を保存", O(l) == O(p1)); l.In[0].Type = ""; l.Out[1].Elem = ""; var msg = Store.Rebind(l, S("P1_FanCtrl")); Ok("前に保存したテストにも型と対応を補う", msg.Count == 0 && l.In[0].Type == "int16" && l.Out[1].Elem == "U2_FanTime" && l.Out[1].Tol == 3);
+        var old = File.ReadAllText(Tmp("b.xml")).Replace(" port=\"1\"", ""); File.WriteAllText(Tmp("b.xml"), old); Ok("ポート番号のない前の形式", Store.Load(Tmp("b.xml")).Out[1].Port == 2);
+        // 入れ子のバス・From/Goto・名前のない信号
+        Func<string, string, string, string> B = (t, n, x) => "Block {\nBlockType " + t + "\nName \"" + n + "\"\nPosition [0, 0, 30, 30]\n" + x + "}\n"; Func<string, int, string, int, string, string> L = (a, ap, b, bp, n) => "Line {\n" + (n == "" ? "" : "Name \"" + n + "\"\n") + "SrcBlock \"" + a + "\"\nSrcPort " + ap + "\nDstBlock \"" + b + "\"\nDstPort " + bp + "\n}\n";
+        File.WriteAllText(Tmp("nest.mdl"), "Library {\nName \"nest\"\nSystem {\nName \"nest\"\n" + B("SubSystem", "S", "Ports [1, 1]\nSystem {\nName \"S\"\n" + B("Inport", "U1_a", "") + B("BusCreator", "In", "Ports [2, 1]\n") + B("BusCreator", "Out", "Ports [2, 1]\n") + B("Goto", "G", "GotoTag \"T\"\n") + B("From", "F", "GotoTag \"T\"\n") + B("Outport", "O", "") + L("U1_a", 1, "In", 1, "U1_x") + L("U1_a", 1, "In", 2, "") + L("In", 1, "G", 1, "") + L("F", 1, "Out", 1, "Sub") + L("U1_a", 1, "Out", 2, "B_y") + L("Out", 1, "O", 1, "") + "}\n") + "}\n}\n"); var nb = SimModel.Load(Tmp("nest.mdl")); var ns = Interface.Build(nb, nb.Root.Blocks[0]); Ok("入れ子のバス", O(ns) == "Sub.U1_x:uint8:1:Sub.U1_x Sub.signal2::1:Sub.signal2 B_y:boolean:1:B_y", O(ns));
     }
     static void Types()
     {
