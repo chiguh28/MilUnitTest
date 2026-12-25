@@ -41,7 +41,7 @@ AI がコードを全部読まずに編集できるようにするための文�
 | 自動作成・実行の流れ | `src/App.cs` | `Generate`、`Run`、`Call`、`Busy` |
 | ハーネス作成 | `matlab/mut_harness.m` | |
 | 呼び出し元のモデルから型を読む | `matlab/mut_types.m` | 画面側は `src/App.cs` の `ReadTypes`、取り込みは `src/Engine.cs` の `Job.ApplyTypes` |
-| 定数とシグナルオブジェクトの読み込み | `matlab/mut_load.m` | MATファイルは `local_load_objects` |
+| 定数とシグナルオブジェクトの読み込み | `matlab/mut_load.m` | .sldd は `local_load_objects` |
 | パターン自動作成 | `matlab/mut_generate.m` | |
 | 実行 / カバレッジの明細 | `matlab/mut_run.m` | 本体 / `local_coverage`、`local_query` |
 | job.txt の読み取り、後片付け | `matlab/mut_main.m` | `local_read_job`、`local_cleanup` |
@@ -107,7 +107,7 @@ AI がコードを全部読まずに編集できるようにするための文�
 - 期待値は信号ごとに決めるので、出力をバスの中の信号に分けて持つ。`SigOut.Port` がポート、`Elem` がバスの中のパス。`SigIn.Fb` は**分けた後の番号**
 - 中の信号は、線を Outport から Bus Creator までさかのぼって見つける。内側のサブシステムで作ったバス、From/Goto、入れ子のバスもたどる
 - ハーネスでは Bus Selector で分ける。名前のない信号や伝播した名前は Simulink の版で変わりうるので、C# と MATLAB の対応は**名前でなく順番**で取る。数が違えばエラー、名前だけ違えば warning
-- シグナルオブジェクトは MAT ファイルにある。`mut_load` はオブジェクトだけを読み、普通の数値は読まない（適合定数を黙って置き換えないため）
+- シグナルオブジェクトはデータディクショナリ（.sldd）にある（ユーザー確認済み）。`mut_load` は中のオブジェクトだけを base へ写し、ハーネスは .sldd に結び付けない。R2015a では結び付けたモデルから base の適合定数が見えなくなるため（実機では未確認）。普通の数値は写さない（適合定数を黙って置き換えないため）
 
 ### 周期（`Interface.Periods`）
 - 会社のモデルでどこに周期が書かれているか未確認なので、1か所に決めず、候補を確からしい順に集める。順番は マスク →「周期」を含むブロックやモデルの項目 → 説明文 → SampleTime → Mファイル → FixedStep
@@ -147,14 +147,14 @@ obj\Tests.exe testdata shots            画面のテスト（ウィンドウが�
 未確認（R2015a の実機が必要）
 - MATLAB スクリプトは一度も実行していない。特に decisioninfo などの戻り値、sldvData の構造、Stateflow の明細、日本語のブロック名
 - SVN からの取得（開発PCに svn がない）
-- バス出力の分解、MATファイルの読み込み、`Sample_Lib.mdl` が Simulink で開けること（MATLAB なしで書き出したファイル）
+- バス出力の分解、.sldd の読み込み、`Sample_Lib.mdl` が Simulink で開けること（MATLAB なしで書き出したファイル）
 - 型不一致の修正。報告されたエラーの全文は見ていないため、ほかの原因が残っている可能性がある
 - 会社のモデルで周期を正しく拾えるか
 
 既知の制限
 - 入出力の名前が変わると、`Store.Rebind` は入出力の設定（型・範囲・初期値・許容差・戻す出力）をモデルの値に戻す。名前が同じなら、モデル側で型や範囲だけが変わっても気づかない
 - カバレッジの除外は「種類・ブロック・説明文」で覚える。自動作成時と実行時で説明文が違うと引き継がれない
-- データディクショナリ（.sldd）は読まない（warn を出す）
+- .sldd はモデルと同じフォルダのものだけを読む。会社での置き場所は未確認
 - 別ファイルのライブラリ参照の中で作られたバスは、さかのぼれず型エラーになる
 - ベクトル信号、バスの入力、function-call、If/Case Action は未対応（エラーになる）
 - 親のマスク変数、対象をまたぐ Goto/From・データストアに頼るサブシステムは未対応

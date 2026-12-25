@@ -1,5 +1,5 @@
 function Sample_MakeSignal(file)
-% Create the signal objects and save them to a MAT file.
+% Create the signal objects in a data dictionary.
 B_FanOn = Simulink.Signal;
 B_FanOn.DataType = 'boolean';
 U2_FanTime = Simulink.Signal;
@@ -14,5 +14,15 @@ B_ValveAct = Simulink.Signal;
 B_ValveAct.DataType = 'boolean';
 S2_ValvePos = Simulink.Signal;
 S2_ValvePos.DataType = 'int16';
-save(file, 'B_FanOn', 'U2_FanTime', 'B_PumpReq', 'U2_PumpTime', 'U1_PumpDuty', 'B_ValveAct', 'S2_ValvePos');
+dd = Simulink.data.dictionary.create(file);
+sec = getSection(dd, 'Design Data');
+addEntry(sec, 'B_FanOn', B_FanOn);
+addEntry(sec, 'U2_FanTime', U2_FanTime);
+addEntry(sec, 'B_PumpReq', B_PumpReq);
+addEntry(sec, 'U2_PumpTime', U2_PumpTime);
+addEntry(sec, 'U1_PumpDuty', U1_PumpDuty);
+addEntry(sec, 'B_ValveAct', B_ValveAct);
+addEntry(sec, 'S2_ValvePos', S2_ValvePos);
+saveChanges(dd);
+close(dd);
 end

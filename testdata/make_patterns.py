@@ -135,12 +135,12 @@ cPosMax = 100;      % valve position upper limit
 cPosMin = 0;        % valve position lower limit
 ''')
 mk = ''.join(f"{n} = Simulink.Signal;\n{n}.DataType = '{TYPE[n.split('_')[0]]}';\n" for n in signals)
-w('Sample_MakeSignal.m', "function Sample_MakeSignal(file)\n% Create the signal objects and save them to a MAT file.\n" + mk + "save(file, " + ', '.join(f"'{n}'" for n in signals) + ");\nend\n")
-w('Sample_Init.m', '''% PreLoadFcn of Sample_Lib: constants (M file) and signal objects (MAT file)
+w('Sample_MakeSignal.m', "function Sample_MakeSignal(file)\n% Create the signal objects in a data dictionary.\n" + mk + "dd = Simulink.data.dictionary.create(file);\nsec = getSection(dd, 'Design Data');\n" + ''.join(f"addEntry(sec, '{n}', {n});\n" for n in signals) + "saveChanges(dd);\nclose(dd);\nend\n")
+w('Sample_Init.m', '''% PreLoadFcn of Sample_Lib: constants (M file). The signal objects are in
+% Sample_Signal.sldd, which is created on the first load.
 Sample_Param;
-if exist(fullfile(pwd, 'Sample_Signal.mat'), 'file') ~= 2
-    Sample_MakeSignal(fullfile(pwd, 'Sample_Signal.mat'));
+if exist(fullfile(pwd, 'Sample_Signal.sldd'), 'file') ~= 2
+    Sample_MakeSignal(fullfile(pwd, 'Sample_Signal.sldd'));
 end
-load(fullfile(pwd, 'Sample_Signal.mat'));
 ''')
 print('signals:', ' '.join(signals))
