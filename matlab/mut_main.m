@@ -22,6 +22,7 @@ state.path = path;
 state.diagrams = {};
 state.workDir = workDir;
 state.libDir = '';
+state.callerDir = '';
 cleaner = onCleanup(@() local_cleanup(state));
 
 try
@@ -30,6 +31,7 @@ try
     job.jobDir = jobDir;
     job.progFile = progFile;
     state.libDir = fileparts(job.lib);
+    state.callerDir = fileparts(job.caller);
     % re-arm the cleanup with the complete state
     delete_cleanup(cleaner);
     cleaner = onCleanup(@() local_cleanup(state));
@@ -47,6 +49,8 @@ try
     switch job.cmd
         case 'generate'
             rows = [rows; mut_generate(job, libName, workDir)];
+        case 'types'
+            rows = [rows; mut_types(job, workDir)];
         case 'run'
             rows = [rows; mut_run(job, libName, workDir)];
         otherwise
@@ -98,6 +102,7 @@ if ~isempty(state.diagrams) || ~isempty(state.libDir)
                 name = added{i};
                 file = get_param(name, 'FileName');
                 if strncmp(name, 'mut_h', 5) || local_under(file, state.libDir) ...
+                        || local_under(file, state.callerDir) ...
                         || local_under(file, state.workDir)
                     try
                         feval(name, [], [], [], 'term');
@@ -141,7 +146,7 @@ if ~isempty(txt) && txt(1) == char(65279)
     txt = txt(2:end);
 end
 
-job = struct('cmd', '', 'lib', '', 'block', '', 'ts', NaN, 'maxtime', 300, 'cov', true);
+job = struct('cmd', '', 'lib', '', 'block', '', 'caller', '', 'ts', NaN, 'maxtime', 300, 'cov', true);
 job.in = struct('num', {}, 'name', {}, 'kind', {}, 'type', {}, 'min', {}, ...
     'max', {}, 'init', {}, 'fb', {});
 job.out = struct('num', {}, 'name', {});
@@ -158,7 +163,7 @@ for i = 1:numel(lines)
         f{k} = local_unescape(f{k});
     end
     switch f{1}
-        case {'cmd', 'lib', 'block'}
+        case {'cmd', 'lib', 'block', 'caller'}
             local_need(f, 2);
             job.(f{1}) = f{2};
         case {'ts', 'maxtime'}
@@ -199,7 +204,7 @@ end
 if isempty(job.lib) || isempty(job.block) || isempty(job.cmd)
     error('mut:job', 'job.txt needs cmd, lib and block.');
 end
-if ~(job.ts > 0)
+if ~(job.ts > 0) && ~strcmp(job.cmd, 'types')
     error('mut:job', 'job.txt needs ts > 0.');
 end
 if ~(job.maxtime > 0)

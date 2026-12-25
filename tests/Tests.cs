@@ -13,6 +13,7 @@ class FakeEngine : IEngine
     public void Execute(string job, Action<string> log)
     {
         var L = File.ReadAllLines(job).Select(l => l.Split('\t')).ToList(); var dir = Path.GetDirectoryName(job); var o = new StringBuilder("version\tfake\n"); bool gen = L.Any(l => l[0] == "cmd" && l[1] == "generate");
+        if (L.Any(l => l[0] == "cmd" && l[1] == "types")) { foreach (var q in L.Where(l => l[0] == "in" || l[0] == "out")) o.Append("type\t" + q[0] + "\t" + q[1] + "\t" + (q[0] == "in" && q[4] == "" ? "single" : q[0] == "in" ? q[4] : "uint16") + "\n"); File.WriteAllText(Path.Combine(dir, "result.txt"), o + "status\tok\n"); return; }
         int lim = L.First(l => l[0] == "lib")[1].Contains("prev") ? 3 : 5; // 要求が lim ステップ続くと Out=1
         File.AppendAllText(Path.Combine(dir, "progress.txt"), "fake\n"); int hits = 1;
         if (gen) { o.Append("case\t1\t3\nu\t1\t1\t1 1 1\n"); }
@@ -30,7 +31,7 @@ static class Tests
 
     [STAThread] static int Main(string[] a)
     {
-        Console.OutputEncoding = new UTF8Encoding(false); if (a.Length > 1) return UiTest.Go(a[0], a[1]); var data = a[0]; Directory.CreateDirectory(Tmp("")); Files(data); Segments(); Mdl(); Flow(); Sets(); Svns();
+        Console.OutputEncoding = new UTF8Encoding(false); if (a.Length > 1) return UiTest.Go(a[0], a[1]); var data = a[0]; Directory.CreateDirectory(Tmp("")); Files(data); Segments(); Mdl(); Flow(); Sets(); Types(); Svns();
         Console.WriteLine(string.Format("{0} tests, {1} failed", n, fail)); return fail == 0 ? 0 : 1;
     }
     static void Files(string dir)
@@ -80,6 +81,15 @@ static class Tests
     static void Sets()
     {
         var s = new Suite(); s.Objs.Add(new Cov { Kind = "Decision", Block = "b", Text = "t" }); s.Totals["Decision"] = new[] { 3, 4 }; s.CovKind = "実測"; Ok("未達", !s.CovFull); s.Totals["Decision"] = new[] { 4, 4 }; Ok("結果が欠けたら合格にしない", !s.CovFull); s.Totals["Condition"] = s.Totals["MCDC"] = new[] { 0, 0 }; Ok("対象なしは合格", s.CovFull); s.Totals["Decision"] = new[] { 3, 4 }; s.Excl[s.Objs[0].Key] = "理由"; Ok("除外で100%", s.CovFull && s.Cover("Decision")[2] == 1);
+    }
+    static void Types()
+    {
+        var s = new Suite { Lib = "now", Block = "Lib/a", Caller = "c:\\m\\Main.slx" }; s.In.Add(new SigIn { Name = "A" }); s.In.Add(new SigIn { Name = "B", Type = "boolean" }); s.In.Add(new SigIn { Name = "Y_old", Kind = "old", Fb = 1 }); s.Out.Add(new SigOut { Name = "Y", Tol = 1e-6 });
+        Ok("型が未設定の入力を挙げる", s.NoType.SequenceEqual(new[] { "A", "Y_old" }), string.Join(",", s.NoType)); var p = s.Add("p", "手動", 3); p.Res = new List<double[]> { new double[3] };
+        var r = Go(s, "types", s.Lib, false); Ok("呼び出し元を渡す", File.ReadAllText(Tmp("job\\job.txt")).Contains("caller\tc:\\\\m\\\\Main.slx\n")); var bad = Job.ApplyTypes(s, r); Ok("呼び出し元の型が入る", s.In[0].Type == "single" && s.In[1].Type == "boolean" && s.Out[0].Type == "uint16" && !s.NoType.Any() && bad.Count == 0); Ok("整数の出力は許容差 0", s.Out[0].Tol == 0); Ok("型が変わったら結果を捨てる", p.Res == null);
+        p.Res = new List<double[]> { new double[3] }; Job.ApplyTypes(s, r); Ok("型が同じなら結果を残す", p.Res != null);
+        r.Types[0][2] = "sfix16_En4"; bad = Job.ApplyTypes(s, r); Ok("未対応の型は入れずに知らせる", bad.Count == 1 && bad[0].Contains("A") && s.In[0].Type == "single"); r.Types[0][2] = ""; s.In[0].Type = ""; bad = Job.ApplyTypes(s, r); Ok("決まらない型は未設定のまま知らせる", bad.Count == 1 && s.In[0].Type == "");
+        Store.Save(s, Tmp("c.xml")); Ok("呼び出し元を保存", Store.Load(Tmp("c.xml")).Caller == s.Caller); File.WriteAllText(Tmp("c.xml"), File.ReadAllText(Tmp("c.xml")).Replace("caller=", "old=")); Ok("前の形式も読める", Store.Load(Tmp("c.xml")).Caller == "");
     }
     static void Svns() { Throws("SVN リビジョンの検査", () => Svn.Export("c:\\x", "1 & calc", Tmp("svn"))); }
 }

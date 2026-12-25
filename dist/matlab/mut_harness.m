@@ -119,7 +119,8 @@ for i = 1:numel(in)
         add_block('built-in/Inport', ip, 'Position', [40 y 70 y+14]);
         type = in(i).type;
         if isempty(type)
-            type = 'double';
+            % Never assume double: an inherited type is decided by the caller.
+            error('mut:type', 'Input %d (%s) has no data type.', in(i).num, in(i).name);
         end
         set_param(ip, 'OutDataTypeStr', type, 'SampleTime', ts, ...
             'Interpolate', 'off', 'PortDimensions', '1');

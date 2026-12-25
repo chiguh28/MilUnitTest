@@ -33,7 +33,7 @@ namespace MilUnitTest
 
     public class Suite
     {
-        public string Lib = "", Block = "", PrevLib = "", Html = ""; public double Ts; public bool UsePrev; public int MaxTime = 60, Seq = 1;
+        public string Lib = "", Block = "", PrevLib = "", Caller = "", Html = ""; public double Ts; public bool UsePrev; public int MaxTime = 60, Seq = 1;
         public List<SigIn> In = new List<SigIn>(); public List<SigOut> Out = new List<SigOut>();
         public List<Pattern> Pats = new List<Pattern>();
         public List<Cov> Objs = new List<Cov>(); public Dictionary<string, int[]> Totals = new Dictionary<string, int[]>();
@@ -59,6 +59,8 @@ namespace MilUnitTest
             if (p.Res == null) return "未実行"; if (p.Judged == 0) return "期待値なし";
             for (int o = 0; o < Out.Count; o++) if (BadCount(p, o, 0, p.N - 1) > 0) return "NG"; return "OK";
         }
+        /// <summary>型が決まっていない入力。double と仮定すると型不一致で止まるため、実行前に必ず決める</summary>
+        public IEnumerable<string> NoType { get { return In.Where(i => i.Type == "").Select(i => i.Name); } }
         public IEnumerable<Cov> Missing { get { return Objs.Where(o => !o.Hit && !Excl.ContainsKey(o.Key)); } }
         /// <summary>達成数・総数（除外分を引く）・除外数</summary>
         public int[] Cover(string kind)
@@ -198,7 +200,7 @@ namespace MilUnitTest
     public static class Interface
     {
         public static readonly Regex Old = new Regex("_old(?![a-z])");
-        static readonly string[] Types = { "double", "single", "int8", "uint8", "int16", "uint16", "int32", "uint32", "boolean" };
+        public static readonly string[] Types = { "double", "single", "int8", "uint8", "int16", "uint16", "int32", "uint32", "boolean" };
         public static string MapType(string t) { t = (t ?? "").Trim(); return Types.Contains(t) ? t : t == "" || t.StartsWith("Inherit") ? "" : t; }
 
         public static Suite Build(SimModel m, SimBlock b)
@@ -246,7 +248,7 @@ namespace MilUnitTest
         static string[] Sp(string s) { return s.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries); }
         public static void Save(Suite s, string file)
         {
-            var x = new XElement("UnitTest", new XAttribute("version", 1), new XAttribute("lib", s.Lib), new XAttribute("block", s.Block), new XAttribute("prev", s.PrevLib), new XAttribute("usePrev", s.UsePrev), new XAttribute("ts", R(s.Ts)), new XAttribute("maxTime", s.MaxTime), new XAttribute("seq", s.Seq),
+            var x = new XElement("UnitTest", new XAttribute("version", 1), new XAttribute("lib", s.Lib), new XAttribute("block", s.Block), new XAttribute("prev", s.PrevLib), new XAttribute("caller", s.Caller), new XAttribute("usePrev", s.UsePrev), new XAttribute("ts", R(s.Ts)), new XAttribute("maxTime", s.MaxTime), new XAttribute("seq", s.Seq),
                 s.In.Select(i => new XElement("In", new XAttribute("name", i.Name), new XAttribute("kind", i.Kind), new XAttribute("type", i.Type), new XAttribute("min", i.Min), new XAttribute("max", i.Max), new XAttribute("init", R(i.Init)), new XAttribute("fb", i.Fb))),
                 s.Out.Select(o => new XElement("Out", new XAttribute("name", o.Name), new XAttribute("type", o.Type), new XAttribute("tol", R(o.Tol)))),
                 s.Excl.Select(e => new XElement("Exclude", new XAttribute("key", e.Key), e.Value)),
@@ -258,7 +260,7 @@ namespace MilUnitTest
         public static Suite Load(string file)
         {
             var x = XDocument.Load(file).Root; Func<XElement, string, string> A = (e, k) => (string)e.Attribute(k) ?? "";
-            var s = new Suite { Lib = A(x, "lib"), Block = A(x, "block"), PrevLib = A(x, "prev"), UsePrev = A(x, "usePrev") == "true", Ts = D(A(x, "ts")), MaxTime = int.Parse(A(x, "maxTime")), Seq = int.Parse(A(x, "seq")) };
+            var s = new Suite { Lib = A(x, "lib"), Block = A(x, "block"), PrevLib = A(x, "prev"), Caller = A(x, "caller"), UsePrev = A(x, "usePrev") == "true", Ts = D(A(x, "ts")), MaxTime = int.Parse(A(x, "maxTime")), Seq = int.Parse(A(x, "seq")) };
             foreach (var e in x.Elements("In")) s.In.Add(new SigIn { Name = A(e, "name"), Kind = A(e, "kind"), Type = A(e, "type"), Min = A(e, "min"), Max = A(e, "max"), Init = D(A(e, "init")), Fb = int.Parse(A(e, "fb")) });
             foreach (var e in x.Elements("Out")) s.Out.Add(new SigOut { Name = A(e, "name"), Type = A(e, "type"), Tol = D(A(e, "tol")) });
             foreach (var e in x.Elements("Exclude")) s.Excl[A(e, "key")] = e.Value;
