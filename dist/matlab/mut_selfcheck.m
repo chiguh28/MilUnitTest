@@ -41,6 +41,7 @@ mkdir(work);
 lib = 'mutsc_lib';
 libFile = fullfile(work, [lib '.slx']);
 blocks = {};
+typed = false;
 try
     if bdIsLoaded(lib)
         close_system(lib, 0);
@@ -63,12 +64,37 @@ if ~isempty(blocks)
         end
     end
     try
+        local_make_typed(lib);
+        typed = true;
+        say(fid, 'STEP create inherited type block: OK');
+    catch err
+        say(fid, 'STEP create inherited type block: NG %s', local_report(err));
+    end
+    try
         save_system(lib, libFile);
         close_system(lib, 0);
         say(fid, 'STEP save library: OK');
     catch err
         say(fid, 'STEP save library: NG %s', local_report(err));
         blocks = {};
+    end
+end
+
+% inherited types: read them from a model that uses the block
+if typed && ~isempty(blocks)
+    say(fid, '---- Typed ----');
+    try
+        callerFile = local_make_caller(lib, libFile, work);
+        say(fid, 'STEP create caller model: OK');
+        res = local_call(fullfile(work, 'Typed_types'), [local_job('types', libFile, lib, 'Typed') ...
+            {sprintf('caller\t%s', strrep(callerFile, '\', '\\'))}]);
+        local_dump(fid, res);
+        ok = any(strcmp(res, sprintf('type\tin\t1\tuint16'))) ...
+            && any(strcmp(res, sprintf('type\tout\t1\tuint16')));
+        say(fid, 'STEP Typed read types from caller: %s', local_okng(ok));
+        blocks{end+1} = 'Typed';
+    catch err
+        say(fid, 'STEP Typed read types from caller: NG %s', local_report(err));
     end
 end
 
@@ -188,6 +214,13 @@ switch name
         lines = [lines, {join('in', '1', 'en', 'in', 'boolean', '', '', '0', '0'), ...
             join('in', '2', 'count_old', 'old', 'double', '0', '10', '0', '1'), ...
             join('out', '1', 'count')}];
+    case 'Typed'
+        type = 'uint16';
+        if strcmp(cmd, 'types')
+            type = '';
+        end
+        lines = [lines, {join('in', '1', 'x', 'in', type, '', '', '0', '0'), ...
+            join('out', '1', 'y')}];
     case 'StateSys'
         lines = [lines, {join('in', '1', 'u', 'in', 'double', '0', '10', '0', '0'), ...
             join('out', '1', 'y')}];
@@ -207,6 +240,9 @@ switch name
     case 'Counter'
         lines = {join('case', '1', '6'), join('u', '1', '1', '1 1 1 1 0 1')};
         expect = {join('y', '1', '1', '1 2 3 3 0 1')};
+    case 'Typed'  % y = x >= 5 ? x + 1 : x
+        lines = {join('case', '1', '4'), join('u', '1', '1', '0 7 7 0')};
+        expect = {join('y', '1', '1', '0 8 8 0')};
     otherwise
         lines = {join('case', '1', '4'), join('u', '1', '1', '0 7 7 0')};
 end
@@ -267,6 +303,48 @@ add_line(s, 'Limit/1', 'Run/1');
 add_line(s, 'en/1', 'Run/2');
 add_line(s, 'Zero/1', 'Run/3');
 add_line(s, 'Run/1', 'count/1');
+end
+
+function local_make_typed(lib)
+% x and y inherit their type. The sum requires equal input types, so assuming
+% double for x fails with a data type mismatch.
+s = [lib '/Typed'];
+local_subsystem(s, [500 50 600 150]);
+add_block('built-in/Inport', [s '/x'], 'Position', [20 20 50 34]);
+add_block('built-in/Constant', [s '/C'], 'Value', '1', 'OutDataTypeStr', 'uint16', ...
+    'Position', [20 60 50 80]);
+add_block('built-in/Sum', [s '/Add'], 'Inputs', '++', 'InputSameDT', 'on', ...
+    'OutDataTypeStr', 'Inherit: Same as first input', 'Position', [100 20 130 80]);
+add_block('built-in/Switch', [s '/Sw'], 'Criteria', 'u2 >= Threshold', 'Threshold', '5', ...
+    'Position', [180 20 210 100]);
+add_block('built-in/Outport', [s '/y'], 'Position', [260 53 290 67]);
+add_line(s, 'x/1', 'Add/1');
+add_line(s, 'C/1', 'Add/2');
+add_line(s, 'Add/1', 'Sw/1');
+add_line(s, 'x/1', 'Sw/2');
+add_line(s, 'x/1', 'Sw/3');
+add_line(s, 'Sw/1', 'y/1');
+end
+
+function file = local_make_caller(lib, libFile, work)
+mdl = 'mutsc_main';
+if bdIsLoaded(mdl)
+    close_system(mdl, 0);
+end
+load_system(libFile);
+new_system(mdl);
+load_system(mdl);
+set_param(mdl, 'SolverType', 'Fixed-step', 'Solver', 'FixedStepDiscrete', 'FixedStep', '0.01');
+add_block('built-in/Inport', [mdl '/src'], 'OutDataTypeStr', 'uint16', 'SampleTime', '0.01', ...
+    'Position', [20 50 50 64]);
+add_block([lib '/Typed'], [mdl '/Use'], 'Position', [120 30 220 90]);
+add_block('built-in/Outport', [mdl '/dst'], 'Position', [300 50 330 64]);
+add_line(mdl, 'src/1', 'Use/1');
+add_line(mdl, 'Use/1', 'dst/1');
+file = fullfile(work, [mdl '.slx']);
+save_system(mdl, file);
+close_system(mdl, 0);
+close_system(lib, 0);
 end
 
 function local_subsystem(path_, pos)

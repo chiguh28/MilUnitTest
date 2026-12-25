@@ -12,7 +12,7 @@ namespace MilUnitTest
     public class RunResult
     {
         public bool Ok; public string Error = "", Html = "", Version = "";
-        public List<string> Warn = new List<string>(); public List<Cov> Objs = new List<Cov>(); public Dictionary<string, int[]> Totals = new Dictionary<string, int[]>();
+        public List<string> Warn = new List<string>(); public List<string[]> Types = new List<string[]>(); public List<Cov> Objs = new List<Cov>(); public Dictionary<string, int[]> Totals = new Dictionary<string, int[]>();
         public Dictionary<int, int> Cases = new Dictionary<int, int>(); public Dictionary<int, Dictionary<int, double[]>> U = new Dictionary<int, Dictionary<int, double[]>>(), Y = new Dictionary<int, Dictionary<int, double[]>>();
     }
     public interface IEngine { bool Available { get; } void Execute(string jobFile, Action<string> log); void SelfCheck(string folder, Action<string> log); }
@@ -29,7 +29,7 @@ namespace MilUnitTest
         {
             Directory.CreateDirectory(folder); foreach (var f in new[] { "result.txt", "progress.txt" }) File.Delete(Path.Combine(folder, f));
             var l = new List<string>(); Action<object[]> add = a => l.Add(string.Join("\t", a.Select(x => Esc(Convert.ToString(x, CultureInfo.InvariantCulture)))));
-            add(new object[] { "cmd", cmd }); add(new object[] { "lib", lib }); add(new object[] { "block", s.Block }); add(new object[] { "ts", R(s.Ts) }); add(new object[] { "maxtime", s.MaxTime }); add(new object[] { "cov", cov ? 1 : 0 });
+            add(new object[] { "cmd", cmd }); add(new object[] { "lib", lib }); add(new object[] { "block", s.Block }); if (cmd == "types") add(new object[] { "caller", s.Caller }); add(new object[] { "ts", R(s.Ts) }); add(new object[] { "maxtime", s.MaxTime }); add(new object[] { "cov", cov ? 1 : 0 });
             for (int i = 0; i < s.In.Count; i++) { var q = s.In[i]; add(new object[] { "in", i + 1, q.Name, q.Kind, q.Type, q.Min, q.Max, R(q.Init), q.Fb }); }
             for (int i = 0; i < s.Out.Count; i++) add(new object[] { "out", i + 1, s.Out[i].Name });
             if (cmd == "run") foreach (var p in s.Pats) { add(new object[] { "case", p.No, p.N }); for (int i = 0; i < s.In.Count; i++) if (!s.In[i].Auto) add(new object[] { "u", p.No, i + 1, string.Join(" ", p.In[i].Select(R)) }); }
@@ -51,6 +51,7 @@ namespace MilUnitTest
                     case "status": r.Ok = f[1] == "ok"; done = true; break;
                     case "error": r.Error += (r.Error == "" ? "" : "\n") + f[1]; break;
                     case "warn": r.Warn.Add(f[1]); break;
+                    case "type": r.Types.Add(new[] { f[1], f[2], f.Length > 3 ? f[3] : "" }); break;
                     case "html": r.Html = f[1]; break;
                     case "version": r.Version = f[1]; break;
                     case "case": r.Cases[int.Parse(f[1])] = int.Parse(f[2]); break;
@@ -72,6 +73,20 @@ namespace MilUnitTest
                 Seg.Recut(p);
             }
             s.Pats.AddRange(man); s.Objs = r.Objs; s.Totals = r.Totals; s.CovKind = man.Count == 0 ? "生成時の見込み" : ""; s.Html = ""; if (man.Count > 0) { s.Objs = new List<Cov>(); s.Totals = new Dictionary<string, int[]>(); }
+        }
+        /// <summary>呼び出し元で決まった型を入れる。入れられなかった信号の説明を返す</summary>
+        public static List<string> ApplyTypes(Suite s, RunResult r)
+        {
+            var bad = new List<string>(); bool changed = false;
+            foreach (var t in r.Types)
+            {
+                bool isIn = t[0] == "in"; int i = int.Parse(t[1]) - 1; if (i < 0 || i >= (isIn ? s.In.Count : s.Out.Count)) throw new InvalidDataException("型の結果の番号が入出力と合いません");
+                var name = isIn ? s.In[i].Name : s.Out[i].Name; var old = isIn ? s.In[i].Type : s.Out[i].Type;
+                if (!Interface.Types.Contains(t[2])) { bad.Add(name + ": " + (t[2] == "" ? "型を1つに決められません" : t[2] + " は未対応の型です")); continue; }
+                if (old == t[2]) continue; changed = true;
+                if (isIn) s.In[i].Type = t[2]; else { s.Out[i].Type = t[2]; if (Seg.IsInt(t[2]) && s.Out[i].Tol == 1e-6) s.Out[i].Tol = 0; }
+            }
+            if (changed) s.DirtyAll(); return bad;
         }
         public static List<double[]> OutOf(Suite s, Pattern p, RunResult r)
         {
