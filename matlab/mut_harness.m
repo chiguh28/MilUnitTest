@@ -5,7 +5,8 @@ function h = mut_harness(job, libName, workDir)
 % h.inNum   job input number of each harness root Inport (port order)
 % h.inType  compiled data type of each harness root Inport
 % h.nOut    number of harness root Outports
-% Vector, matrix and bus signals are not supported.
+% Bus outputs are split into their elements. Vector, matrix and bus inputs are
+% not supported.
 
 srcRoot = regexp(job.block, '^([^/]|//)+', 'match', 'once');
 if ~strcmp(srcRoot, libName)
@@ -36,6 +37,7 @@ set_param(mdl, 'SolverType', 'Fixed-step', 'Solver', 'FixedStepDiscrete', ...
     'OutputSaveName', 'yout', 'SaveFormat', 'StructureWithTime', ...
     'LimitDataPoints', 'off', 'SignalLogging', 'off', 'LoadExternalInput', 'off');
 local_try_set(mdl, 'BlockReduction', 'off');
+local_try_set(mdl, 'SignalResolutionControl', 'UseLocalSettings');
 local_try_set(mdl, 'Decimation', '1');
 
 ph = get_param(sut, 'PortHandles');
@@ -52,9 +54,9 @@ if sum(isData) ~= numel(ph.Inport) || sum(isEn) ~= numel(ph.Enable) ...
         '%d trigger ports, job has %d / %d / %d.'], numel(ph.Inport), numel(ph.Enable), ...
         numel(ph.Trigger), sum(isData), sum(isEn), sum(isTr));
 end
-if numel(job.out) ~= numel(ph.Outport)
-    error('mut:job', 'Output list (%d) does not match the block (%d).', ...
-        numel(job.out), numel(ph.Outport));
+if ~isequal(unique([job.out.port]), 1:numel(ph.Outport))
+    error('mut:job', 'Output list does not cover the %d output ports of the block.', ...
+        numel(ph.Outport));
 end
 if isfield(ph, 'Ifaction') && ~isempty(ph.Ifaction)
     error('mut:unsupported', 'If/Switch Case action subsystems are not supported.');
@@ -66,6 +68,8 @@ for i = 1:numel(ph.Trigger)
         error('mut:unsupported', 'Function-call subsystems are not supported.');
     end
 end
+
+outH = local_outputs(mdl, job.out, ph.Outport);
 
 [~, order] = sort([job.in.num]);
 in = job.in(order);
@@ -87,7 +91,7 @@ for i = 1:numel(in)
     y = 40 * i;
     if strcmp(in(i).kind, 'old') && in(i).fb ~= 0
         fb = in(i).fb;
-        if fb < 1 || fb > numel(ph.Outport) || fb ~= round(fb)
+        if fb < 1 || fb > numel(outH) || fb ~= round(fb)
             error('mut:job', 'Input %d: fb %g is not an output number.', in(i).num, fb);
         end
         ud = sprintf('%s/old%d', mdl, i);
@@ -103,7 +107,7 @@ for i = 1:numel(in)
         end
         set_param(ud, 'SampleTime', ts);
         udph = get_param(ud, 'PortHandles');
-        add_line(mdl, ph.Outport(fb), udph.Inport(1));
+        add_line(mdl, outH(fb), udph.Inport(1));
         src = udph.Outport(1);
         if local_has_type(in(i).type)
             cv = sprintf('%s/conv%d', mdl, i);
@@ -139,19 +143,19 @@ for i = 1:numel(in)
     end
 end
 
-nOut = numel(ph.Outport);
+nOut = numel(outH);
 for i = 1:nOut
     op = sprintf('%s/y%d', mdl, i);
     add_block('built-in/Outport', op, 'Position', [600 40*i 630 40*i+14]);
     opph = get_param(op, 'PortHandles');
-    add_line(mdl, ph.Outport(i), opph.Inport(1));
+    add_line(mdl, outH(i), opph.Inport(1));
 end
 
 % Compile once to reject vectors/buses and to learn the input data types.
 feval(mdl, [], [], [], 'compile');
 try
     local_check_scalar([ph.Inport ph.Enable ph.Trigger], 'input', sut);
-    local_check_scalar(ph.Outport, 'output', sut);
+    local_check_scalar(outH, 'output', sut);
     inType = cell(1, numel(inNum));
     ports = find_system(mdl, 'SearchDepth', 1, 'BlockType', 'Inport');
     for i = 1:numel(ports)
@@ -167,6 +171,50 @@ feval(mdl, [], [], [], 'term');
 
 save_system(mdl, fullfile(workDir, [mdl '.slx']));
 h = struct('mdl', mdl, 'sut', sut, 'inNum', inNum, 'inType', {inType}, 'nOut', nOut);
+end
+
+function outH = local_outputs(mdl, out, ports)
+% Port handle of every job output. Bus outputs go through a Bus Selector.
+% Elements are matched by position: the job lists them in Bus Creator order.
+outH = zeros(1, numel(out));
+for p = 1:numel(ports)
+    idx = find([out.port] == p);
+    if numel(idx) == 1 && isempty(out(idx).elem)
+        outH(idx) = ports(p);
+        continue
+    end
+    bs = sprintf('%s/bus%d', mdl, p);
+    add_block('built-in/BusSelector', bs, 'Position', [540 60*p 545 60*p+50]);
+    bh = get_param(bs, 'PortHandles');
+    add_line(mdl, ports(p), bh.Inport(1));
+    leaves = local_leaves(get_param(bs, 'InputSignals'), '');
+    if numel(leaves) ~= numel(idx)
+        error('mut:bus', 'Output port %d: the bus has %d signals (%s), the job has %d.', ...
+            p, numel(leaves), strjoin(leaves, ', '), numel(idx));
+    end
+    for k = 1:numel(idx)
+        if ~strcmp(leaves{k}, out(idx(k)).elem)
+            warning('mut:bus', 'Bus signal %d is "%s", the job calls it "%s".', ...
+                k, leaves{k}, out(idx(k)).elem);
+        end
+    end
+    set_param(bs, 'OutputAsBus', 'off', 'OutputSignals', strjoin(leaves, ','));
+    bh = get_param(bs, 'PortHandles');
+    outH(idx) = bh.Outport;
+end
+end
+
+function names = local_leaves(sig, prefix)
+% InputSignals is a cell: 'name' for a signal, {'name', {...}} for a nested bus.
+names = {};
+for i = 1:numel(sig)
+    s = sig{i};
+    if ischar(s)
+        names{end+1} = [prefix s]; %#ok<AGROW>
+    else
+        names = [names local_leaves(s{2}, [prefix s{1} '.'])]; %#ok<AGROW>
+    end
+end
 end
 
 function tf = local_has_type(type)

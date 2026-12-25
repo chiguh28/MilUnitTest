@@ -18,7 +18,7 @@ if isempty(inst)
 end
 
 nIn = sum(strcmp({job.in.kind}, 'in') | strcmp({job.in.kind}, 'old'));
-nOut = numel(job.out);
+nOut = max([0 job.out.port]);
 inT = cell(numel(inst), nIn);
 outT = cell(numel(inst), nOut);
 feval(name, [], [], [], 'compile');
@@ -42,7 +42,20 @@ catch err
 end
 feval(name, [], [], [], 'term');
 
-rows = [rows; local_rows('in', inT, inst); local_rows('out', outT, inst)];
+rows = [rows; local_rows('in', inT, inst)];
+outRows = local_rows('out', outT, inst);
+for i = 1:numel(outRows)
+    r = outRows{i};
+    if strcmp(r{1}, 'type')
+        % the type of a whole bus is not useful: report single signals only
+        k = find([job.out.port] == str2double(r{3}));
+        if numel(k) ~= 1 || ~isempty(job.out(k).elem)
+            continue
+        end
+        r{3} = sprintf('%d', job.out(k).num);
+    end
+    rows{end+1, 1} = r; %#ok<AGROW>
+end
 end
 
 function rows = local_rows(kind, types, inst)

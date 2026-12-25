@@ -1,0 +1,1283 @@
+Library {
+  Name "Sample_Lib"
+  Version 8.5
+  SavedCharacterEncoding "UTF-8"
+  LibraryType "BlockLibrary"
+  PreLoadFcn "Sample_Init"
+  System {
+    Name "Sample_Lib"
+    Block {
+      BlockType SubSystem
+      Name "P1_FanCtrl"
+      Ports [4, 1]
+      Position [40, 40, 220, 180]
+      System {
+        Name "P1_FanCtrl"
+        Block {
+          BlockType Inport
+          Name "S2_Thw"
+          Position [30, 45, 60, 59]
+          Port "1"
+        }
+        Block {
+          BlockType Inport
+          Name "B_AcSw"
+          Position [30, 123, 60, 137]
+          Port "2"
+        }
+        Block {
+          BlockType Inport
+          Name "U2_VehSpd"
+          Position [30, 203, 60, 217]
+          Port "3"
+        }
+        Block {
+          BlockType Inport
+          Name "U2_FanTime_old"
+          Position [30, 323, 60, 337]
+          Port "4"
+        }
+        Block {
+          BlockType Constant
+          Name "ThwOn"
+          Position [30, 80, 90, 100]
+          Value "cThwOn"
+          OutDataTypeStr "int16"
+        }
+        Block {
+          BlockType Constant
+          Name "SpdLim"
+          Position [30, 240, 90, 260]
+          Value "cSpdLim"
+          OutDataTypeStr "uint16"
+        }
+        Block {
+          BlockType Constant
+          Name "One"
+          Position [30, 360, 90, 380]
+          Value "1"
+          OutDataTypeStr "uint16"
+        }
+        Block {
+          BlockType Constant
+          Name "FanDly"
+          Position [230, 390, 290, 410]
+          Value "cFanDly"
+          OutDataTypeStr "uint16"
+        }
+        Block {
+          BlockType Constant
+          Name "Zero"
+          Position [330, 440, 390, 460]
+          Value "0"
+          OutDataTypeStr "uint16"
+        }
+        Block {
+          BlockType RelationalOperator
+          Name "Hot"
+          Ports [2, 1]
+          Position [150, 45, 180, 95]
+          Operator ">="
+          OutDataTypeStr "boolean"
+        }
+        Block {
+          BlockType RelationalOperator
+          Name "Slow"
+          Ports [2, 1]
+          Position [150, 200, 180, 250]
+          Operator "<"
+          OutDataTypeStr "boolean"
+        }
+        Block {
+          BlockType Logic
+          Name "Req"
+          Ports [2, 1]
+          Position [230, 75, 260, 125]
+          Operator "OR"
+          Inputs "2"
+          OutDataTypeStr "boolean"
+        }
+        Block {
+          BlockType Logic
+          Name "Enable"
+          Ports [2, 1]
+          Position [310, 150, 340, 200]
+          Operator "AND"
+          Inputs "2"
+          OutDataTypeStr "boolean"
+        }
+        Block {
+          BlockType Sum
+          Name "Add"
+          Ports [2, 1]
+          Position [150, 325, 180, 375]
+          Inputs "++"
+          OutDataTypeStr "uint16"
+          SaturateOnIntegerOverflow "on"
+        }
+        Block {
+          BlockType MinMax
+          Name "Limit"
+          Ports [2, 1]
+          Position [330, 340, 360, 390]
+          Function "min"
+          Inputs "2"
+          OutDataTypeStr "uint16"
+        }
+        Block {
+          BlockType Switch
+          Name "Hold"
+          Ports [3, 1]
+          Position [430, 280, 460, 370]
+          Criteria "u2 ~= 0"
+          Port {
+            PortNumber 1
+            Name "U2_FanTime"
+            MustResolveToSignalObject on
+          }
+        }
+        Block {
+          BlockType Constant
+          Name "FanDly2"
+          Position [510, 240, 570, 260]
+          Value "cFanDly"
+          OutDataTypeStr "uint16"
+        }
+        Block {
+          BlockType RelationalOperator
+          Name "Reach"
+          Ports [2, 1]
+          Position [580, 180, 610, 230]
+          Operator ">="
+          OutDataTypeStr "boolean"
+          Port {
+            PortNumber 1
+            Name "B_FanOn"
+            MustResolveToSignalObject on
+          }
+        }
+        Block {
+          BlockType BusCreator
+          Name "BusOut"
+          Ports [2, 1]
+          Position [720, 190, 725, 270]
+          Inputs "2"
+          DisplayOption "bar"
+          ShowName "off"
+        }
+        Block {
+          BlockType Outport
+          Name "OutBus"
+          Position [820, 223, 850, 237]
+          Port "1"
+        }
+        Line {
+          SrcBlock "S2_Thw"
+          SrcPort 1
+          Points [28, 0; 0, 6]
+          DstBlock "Hot"
+          DstPort 1
+        }
+        Line {
+          SrcBlock "ThwOn"
+          SrcPort 1
+          Points [36, 0; 0, -8]
+          DstBlock "Hot"
+          DstPort 2
+        }
+        Line {
+          SrcBlock "Hot"
+          SrcPort 1
+          Points [28, 0; 0, 18]
+          DstBlock "Req"
+          DstPort 1
+        }
+        Line {
+          SrcBlock "B_AcSw"
+          SrcPort 1
+          Points [36, 0; 0, -18]
+          DstBlock "Req"
+          DstPort 2
+        }
+        Line {
+          SrcBlock "U2_VehSpd"
+          SrcPort 1
+          Points [28, 0; 0, 2]
+          DstBlock "Slow"
+          DstPort 1
+        }
+        Line {
+          SrcBlock "SpdLim"
+          SrcPort 1
+          Points [36, 0; 0, -12]
+          DstBlock "Slow"
+          DstPort 2
+        }
+        Line {
+          SrcBlock "Req"
+          SrcPort 1
+          Points [28, 0; 0, 62]
+          DstBlock "Enable"
+          DstPort 1
+        }
+        Line {
+          SrcBlock "Slow"
+          SrcPort 1
+          Points [36, 0; 0, -37]
+          DstBlock "Enable"
+          DstPort 2
+        }
+        Line {
+          SrcBlock "U2_FanTime_old"
+          SrcPort 1
+          Points [28, 0; 0, 8]
+          DstBlock "Add"
+          DstPort 1
+        }
+        Line {
+          SrcBlock "One"
+          SrcPort 1
+          Points [36, 0; 0, -8]
+          DstBlock "Add"
+          DstPort 2
+        }
+        Line {
+          SrcBlock "Add"
+          SrcPort 1
+          Points [28, 0; 0, 2]
+          DstBlock "Limit"
+          DstPort 1
+        }
+        Line {
+          SrcBlock "FanDly"
+          SrcPort 1
+          Points [30, 0; 0, -22]
+          DstBlock "Limit"
+          DstPort 2
+        }
+        Line {
+          SrcBlock "Limit"
+          SrcPort 1
+          Points [28, 0; 0, -70]
+          DstBlock "Hold"
+          DstPort 1
+        }
+        Line {
+          SrcBlock "Enable"
+          SrcPort 1
+          Points [36, 0; 0, 150]
+          DstBlock "Hold"
+          DstPort 2
+        }
+        Line {
+          SrcBlock "Zero"
+          SrcPort 1
+          Points [30, 0; 0, -95]
+          DstBlock "Hold"
+          DstPort 3
+        }
+        Line {
+          SrcBlock "BusOut"
+          SrcPort 1
+          DstBlock "OutBus"
+          DstPort 1
+        }
+        Line {
+          Name "U2_FanTime"
+          SrcBlock "Hold"
+          SrcPort 1
+          Points [10, 0]
+          Branch {
+            Points [28, 0; 0, -133]
+            DstBlock "Reach"
+            DstPort 1
+          }
+          Branch {
+            Points [36, 0; 0, -75]
+            DstBlock "BusOut"
+            DstPort 2
+          }
+        }
+        Line {
+          SrcBlock "FanDly2"
+          SrcPort 1
+          Points [10, 0; 0, -32]
+          DstBlock "Reach"
+          DstPort 2
+        }
+        Line {
+          Name "B_FanOn"
+          SrcBlock "Reach"
+          SrcPort 1
+          Points [28, 0; 0, 5]
+          DstBlock "BusOut"
+          DstPort 1
+        }
+      }
+    }
+    Block {
+      BlockType SubSystem
+      Name "P2_PumpCtrl"
+      Ports [3, 1]
+      Position [300, 40, 480, 180]
+      System {
+        Name "P2_PumpCtrl"
+        Block {
+          BlockType Inport
+          Name "U1_BatVol"
+          Position [30, 73, 60, 87]
+          Port "1"
+        }
+        Block {
+          BlockType Inport
+          Name "B_IgSw"
+          Position [30, 133, 60, 147]
+          Port "2"
+        }
+        Block {
+          BlockType Inport
+          Name "U2_PumpTime_old"
+          Position [30, 263, 60, 277]
+          Port "3"
+        }
+        Block {
+          BlockType SubSystem
+          Name "JudgeReq"
+          Ports [2, 1]
+          Position [150, 50, 290, 170]
+          Port {
+            PortNumber 1
+            Name "B_PumpReq"
+            MustResolveToSignalObject on
+          }
+          System {
+            Name "JudgeReq"
+            Block {
+              BlockType Inport
+              Name "BatVol"
+              Position [30, 45, 60, 59]
+              Port "1"
+            }
+            Block {
+              BlockType Inport
+              Name "IgSw"
+              Position [30, 123, 60, 137]
+              Port "2"
+            }
+            Block {
+              BlockType Constant
+              Name "VolMin"
+              Position [30, 80, 90, 100]
+              Value "cVolMin"
+              OutDataTypeStr "uint8"
+            }
+            Block {
+              BlockType RelationalOperator
+              Name "VolOk"
+              Ports [2, 1]
+              Position [150, 45, 180, 95]
+              Operator ">="
+              OutDataTypeStr "boolean"
+            }
+            Block {
+              BlockType Logic
+              Name "And"
+              Ports [2, 1]
+              Position [240, 70, 270, 120]
+              Operator "AND"
+              Inputs "2"
+              OutDataTypeStr "boolean"
+            }
+            Block {
+              BlockType Outport
+              Name "Req"
+              Position [330, 88, 360, 102]
+              Port "1"
+            }
+            Line {
+              SrcBlock "BatVol"
+              SrcPort 1
+              Points [28, 0; 0, 6]
+              DstBlock "VolOk"
+              DstPort 1
+            }
+            Line {
+              SrcBlock "VolMin"
+              SrcPort 1
+              Points [36, 0; 0, -8]
+              DstBlock "VolOk"
+              DstPort 2
+            }
+            Line {
+              SrcBlock "VolOk"
+              SrcPort 1
+              Points [28, 0; 0, 12]
+              DstBlock "And"
+              DstPort 1
+            }
+            Line {
+              SrcBlock "IgSw"
+              SrcPort 1
+              Points [36, 0; 0, -22]
+              DstBlock "And"
+              DstPort 2
+            }
+            Line {
+              SrcBlock "And"
+              SrcPort 1
+              DstBlock "Req"
+              DstPort 1
+            }
+          }
+        }
+        Block {
+          BlockType SubSystem
+          Name "CntTime"
+          Ports [2, 1]
+          Position [350, 180, 490, 300]
+          Port {
+            PortNumber 1
+            Name "U2_PumpTime"
+            MustResolveToSignalObject on
+          }
+          System {
+            Name "CntTime"
+            Block {
+              BlockType Inport
+              Name "Req"
+              Position [30, 163, 60, 177]
+              Port "1"
+            }
+            Block {
+              BlockType Inport
+              Name "Time_old"
+              Position [30, 53, 60, 67]
+              Port "2"
+            }
+            Block {
+              BlockType Constant
+              Name "One"
+              Position [30, 90, 90, 110]
+              Value "1"
+              OutDataTypeStr "uint16"
+            }
+            Block {
+              BlockType Sum
+              Name "Add"
+              Ports [2, 1]
+              Position [130, 55, 160, 105]
+              Inputs "++"
+              OutDataTypeStr "uint16"
+              SaturateOnIntegerOverflow "on"
+            }
+            Block {
+              BlockType Constant
+              Name "Max"
+              Position [130, 120, 190, 140]
+              Value "cPumpMax"
+              OutDataTypeStr "uint16"
+            }
+            Block {
+              BlockType MinMax
+              Name "Limit"
+              Ports [2, 1]
+              Position [230, 80, 260, 130]
+              Function "min"
+              Inputs "2"
+              OutDataTypeStr "uint16"
+            }
+            Block {
+              BlockType Constant
+              Name "Zero"
+              Position [230, 210, 290, 230]
+              Value "0"
+              OutDataTypeStr "uint16"
+            }
+            Block {
+              BlockType Switch
+              Name "Sw"
+              Ports [3, 1]
+              Position [330, 90, 360, 180]
+              Criteria "u2 ~= 0"
+            }
+            Block {
+              BlockType Outport
+              Name "Time"
+              Position [420, 128, 450, 142]
+              Port "1"
+            }
+            Line {
+              SrcBlock "Time_old"
+              SrcPort 1
+              Points [28, 0; 0, 8]
+              DstBlock "Add"
+              DstPort 1
+            }
+            Line {
+              SrcBlock "One"
+              SrcPort 1
+              Points [30, 0; 0, -8]
+              DstBlock "Add"
+              DstPort 2
+            }
+            Line {
+              SrcBlock "Add"
+              SrcPort 1
+              Points [28, 0; 0, 12]
+              DstBlock "Limit"
+              DstPort 1
+            }
+            Line {
+              SrcBlock "Max"
+              SrcPort 1
+              Points [30, 0; 0, -12]
+              DstBlock "Limit"
+              DstPort 2
+            }
+            Line {
+              SrcBlock "Limit"
+              SrcPort 1
+              DstBlock "Sw"
+              DstPort 1
+            }
+            Line {
+              SrcBlock "Req"
+              SrcPort 1
+              Points [36, 0; 0, -35]
+              DstBlock "Sw"
+              DstPort 2
+            }
+            Line {
+              SrcBlock "Zero"
+              SrcPort 1
+              Points [30, 0; 0, -55]
+              DstBlock "Sw"
+              DstPort 3
+            }
+            Line {
+              SrcBlock "Sw"
+              SrcPort 1
+              DstBlock "Time"
+              DstPort 1
+            }
+          }
+        }
+        Block {
+          BlockType SubSystem
+          Name "CalcDuty"
+          Ports [2, 1]
+          Position [550, 300, 690, 420]
+          Port {
+            PortNumber 1
+            Name "U1_PumpDuty"
+            MustResolveToSignalObject on
+          }
+          System {
+            Name "CalcDuty"
+            Block {
+              BlockType Inport
+              Name "Req"
+              Position [30, 143, 60, 157]
+              Port "1"
+            }
+            Block {
+              BlockType Inport
+              Name "Time"
+              Position [30, 223, 60, 237]
+              Port "2"
+            }
+            Block {
+              BlockType Constant
+              Name "BoostTime"
+              Position [30, 260, 90, 280]
+              Value "cBoostTime"
+              OutDataTypeStr "uint16"
+            }
+            Block {
+              BlockType RelationalOperator
+              Name "Boost"
+              Ports [2, 1]
+              Position [130, 215, 160, 265]
+              Operator "<"
+              OutDataTypeStr "boolean"
+            }
+            Block {
+              BlockType Constant
+              Name "High"
+              Position [130, 110, 190, 130]
+              Value "cDutyHigh"
+              OutDataTypeStr "uint8"
+            }
+            Block {
+              BlockType Constant
+              Name "Low"
+              Position [130, 290, 190, 310]
+              Value "cDutyLow"
+              OutDataTypeStr "uint8"
+            }
+            Block {
+              BlockType Switch
+              Name "SelDuty"
+              Ports [3, 1]
+              Position [240, 180, 270, 270]
+              Criteria "u2 ~= 0"
+            }
+            Block {
+              BlockType Constant
+              Name "Off"
+              Position [240, 300, 300, 320]
+              Value "0"
+              OutDataTypeStr "uint8"
+            }
+            Block {
+              BlockType Switch
+              Name "SelOn"
+              Ports [3, 1]
+              Position [340, 110, 370, 200]
+              Criteria "u2 ~= 0"
+            }
+            Block {
+              BlockType Outport
+              Name "Duty"
+              Position [430, 148, 460, 162]
+              Port "1"
+            }
+            Line {
+              SrcBlock "Time"
+              SrcPort 1
+              Points [28, 0; 0, -2]
+              DstBlock "Boost"
+              DstPort 1
+            }
+            Line {
+              SrcBlock "BoostTime"
+              SrcPort 1
+              Points [30, 0; 0, -18]
+              DstBlock "Boost"
+              DstPort 2
+            }
+            Line {
+              SrcBlock "High"
+              SrcPort 1
+              Points [28, 0; 0, 75]
+              DstBlock "SelDuty"
+              DstPort 1
+            }
+            Line {
+              SrcBlock "Boost"
+              SrcPort 1
+              Points [36, 0; 0, -15]
+              DstBlock "SelDuty"
+              DstPort 2
+            }
+            Line {
+              SrcBlock "Low"
+              SrcPort 1
+              Points [40, 0; 0, -45]
+              DstBlock "SelDuty"
+              DstPort 3
+            }
+            Line {
+              SrcBlock "SelDuty"
+              SrcPort 1
+              Points [28, 0; 0, -100]
+              DstBlock "SelOn"
+              DstPort 1
+            }
+            Line {
+              SrcBlock "Req"
+              SrcPort 1
+              Points [36, 0; 0, 5]
+              DstBlock "SelOn"
+              DstPort 2
+            }
+            Line {
+              SrcBlock "Off"
+              SrcPort 1
+              Points [30, 0; 0, -125]
+              DstBlock "SelOn"
+              DstPort 3
+            }
+            Line {
+              SrcBlock "SelOn"
+              SrcPort 1
+              DstBlock "Duty"
+              DstPort 1
+            }
+          }
+        }
+        Block {
+          BlockType BusCreator
+          Name "BusOut"
+          Ports [3, 1]
+          Position [780, 90, 785, 210]
+          Inputs "3"
+          DisplayOption "bar"
+          ShowName "off"
+        }
+        Block {
+          BlockType Outport
+          Name "OutBus"
+          Position [880, 143, 910, 157]
+          Port "1"
+        }
+        Line {
+          SrcBlock "BusOut"
+          SrcPort 1
+          DstBlock "OutBus"
+          DstPort 1
+        }
+        Line {
+          SrcBlock "U1_BatVol"
+          SrcPort 1
+          DstBlock "JudgeReq"
+          DstPort 1
+        }
+        Line {
+          SrcBlock "B_IgSw"
+          SrcPort 1
+          DstBlock "JudgeReq"
+          DstPort 2
+        }
+        Line {
+          SrcBlock "U2_PumpTime_old"
+          SrcPort 1
+          DstBlock "CntTime"
+          DstPort 2
+        }
+        Line {
+          Name "B_PumpReq"
+          SrcBlock "JudgeReq"
+          SrcPort 1
+          Points [10, 0]
+          Branch {
+            Points [28, 0; 0, 100]
+            DstBlock "CntTime"
+            DstPort 1
+          }
+          Branch {
+            Points [28, 0; 0, 220]
+            DstBlock "CalcDuty"
+            DstPort 1
+          }
+          Branch {
+            DstBlock "BusOut"
+            DstPort 1
+          }
+        }
+        Line {
+          Name "U2_PumpTime"
+          SrcBlock "CntTime"
+          SrcPort 1
+          Points [10, 0]
+          Branch {
+            Points [36, 0; 0, 150]
+            DstBlock "CalcDuty"
+            DstPort 2
+          }
+          Branch {
+            Points [36, 0; 0, -90]
+            DstBlock "BusOut"
+            DstPort 2
+          }
+        }
+        Line {
+          Name "U1_PumpDuty"
+          SrcBlock "CalcDuty"
+          SrcPort 1
+          Points [44, 0; 0, -170]
+          DstBlock "BusOut"
+          DstPort 3
+        }
+      }
+    }
+    Block {
+      BlockType SubSystem
+      Name "P3_ValveCtrl"
+      Ports [4, 1]
+      Position [560, 40, 740, 180]
+      System {
+        Name "P3_ValveCtrl"
+        Block {
+          BlockType Inport
+          Name "B_OpenReq"
+          Position [30, 63, 60, 77]
+          Port "1"
+        }
+        Block {
+          BlockType Inport
+          Name "B_ValveFail"
+          Position [30, 103, 60, 117]
+          Port "2"
+        }
+        Block {
+          BlockType Inport
+          Name "S2_ValveCmd"
+          Position [30, 143, 60, 157]
+          Port "3"
+        }
+        Block {
+          BlockType Inport
+          Name "S2_ValvePos_old"
+          Position [30, 183, 60, 197]
+          Port "4"
+        }
+        Block {
+          BlockType SubSystem
+          Name "ValveMain"
+          Ports [4, 1]
+          Position [180, 50, 340, 210]
+          System {
+            Name "ValveMain"
+            Block {
+              BlockType Inport
+              Name "OpenReq"
+              Position [30, 53, 60, 67]
+              Port "1"
+            }
+            Block {
+              BlockType Inport
+              Name "Fail"
+              Position [30, 113, 60, 127]
+              Port "2"
+            }
+            Block {
+              BlockType Inport
+              Name "Cmd"
+              Position [30, 193, 60, 207]
+              Port "3"
+            }
+            Block {
+              BlockType Inport
+              Name "Pos_old"
+              Position [30, 273, 60, 287]
+              Port "4"
+            }
+            Block {
+              BlockType Logic
+              Name "Not"
+              Ports [1, 1]
+              Position [130, 105, 160, 135]
+              Operator "NOT"
+              OutDataTypeStr "boolean"
+            }
+            Block {
+              BlockType Logic
+              Name "Allow"
+              Ports [2, 1]
+              Position [220, 65, 250, 115]
+              Operator "AND"
+              Inputs "2"
+              OutDataTypeStr "boolean"
+              Port {
+                PortNumber 1
+                Name "B_ValveAct"
+                MustResolveToSignalObject on
+              }
+            }
+            Block {
+              BlockType SubSystem
+              Name "ValveCalc"
+              Ports [3, 1]
+              Position [350, 130, 490, 290]
+              Port {
+                PortNumber 1
+                Name "S2_ValvePos"
+                MustResolveToSignalObject on
+              }
+              System {
+                Name "ValveCalc"
+                Block {
+                  BlockType Inport
+                  Name "Req"
+                  Position [30, 123, 60, 137]
+                  Port "1"
+                }
+                Block {
+                  BlockType Inport
+                  Name "Cmd"
+                  Position [30, 53, 60, 67]
+                  Port "2"
+                }
+                Block {
+                  BlockType Inport
+                  Name "Pos_old"
+                  Position [30, 263, 60, 277]
+                  Port "3"
+                }
+                Block {
+                  BlockType Constant
+                  Name "Close"
+                  Position [130, 190, 190, 210]
+                  Value "0"
+                  OutDataTypeStr "int16"
+                }
+                Block {
+                  BlockType Switch
+                  Name "SelCmd"
+                  Ports [3, 1]
+                  Position [230, 85, 260, 175]
+                  Criteria "u2 ~= 0"
+                }
+                Block {
+                  BlockType SubSystem
+                  Name "PosLimit"
+                  Ports [2, 1]
+                  Position [330, 130, 470, 250]
+                  System {
+                    Name "PosLimit"
+                    Block {
+                      BlockType Inport
+                      Name "Cmd"
+                      Position [30, 53, 60, 67]
+                      Port "1"
+                    }
+                    Block {
+                      BlockType Inport
+                      Name "Pos_old"
+                      Position [30, 193, 60, 207]
+                      Port "2"
+                    }
+                    Block {
+                      BlockType Constant
+                      Name "Max"
+                      Position [30, 90, 90, 110]
+                      Value "cPosMax"
+                      OutDataTypeStr "int16"
+                    }
+                    Block {
+                      BlockType MinMax
+                      Name "LimMax"
+                      Ports [2, 1]
+                      Position [130, 55, 160, 105]
+                      Function "min"
+                      Inputs "2"
+                      OutDataTypeStr "int16"
+                    }
+                    Block {
+                      BlockType Constant
+                      Name "Min"
+                      Position [130, 130, 190, 150]
+                      Value "cPosMin"
+                      OutDataTypeStr "int16"
+                    }
+                    Block {
+                      BlockType MinMax
+                      Name "LimMin"
+                      Ports [2, 1]
+                      Position [230, 80, 260, 130]
+                      Function "max"
+                      Inputs "2"
+                      OutDataTypeStr "int16"
+                    }
+                    Block {
+                      BlockType SubSystem
+                      Name "RateLimit"
+                      Ports [2, 1]
+                      Position [340, 80, 480, 200]
+                      System {
+                        Name "RateLimit"
+                        Block {
+                          BlockType Inport
+                          Name "Target"
+                          Position [30, 53, 60, 67]
+                          Port "1"
+                        }
+                        Block {
+                          BlockType Inport
+                          Name "Pos_old"
+                          Position [30, 153, 60, 167]
+                          Port "2"
+                        }
+                        Block {
+                          BlockType Constant
+                          Name "Step"
+                          Position [30, 100, 90, 120]
+                          Value "cStep"
+                          OutDataTypeStr "int16"
+                        }
+                        Block {
+                          BlockType Sum
+                          Name "Up"
+                          Ports [2, 1]
+                          Position [160, 145, 190, 195]
+                          Inputs "++"
+                          OutDataTypeStr "int16"
+                          SaturateOnIntegerOverflow "on"
+                        }
+                        Block {
+                          BlockType MinMax
+                          Name "Rate"
+                          Ports [2, 1]
+                          Position [260, 70, 290, 120]
+                          Function "min"
+                          Inputs "2"
+                          OutDataTypeStr "int16"
+                        }
+                        Block {
+                          BlockType Outport
+                          Name "Pos"
+                          Position [350, 88, 380, 102]
+                          Port "1"
+                        }
+                        Line {
+                          SrcBlock "Target"
+                          SrcPort 1
+                          Points [28, 0; 0, 22]
+                          DstBlock "Rate"
+                          DstPort 1
+                        }
+                        Line {
+                          SrcBlock "Pos_old"
+                          SrcPort 1
+                          Points [36, 0; 0, 22]
+                          DstBlock "Up"
+                          DstPort 2
+                        }
+                        Line {
+                          SrcBlock "Step"
+                          SrcPort 1
+                          Points [28, 0; 0, 48]
+                          DstBlock "Up"
+                          DstPort 1
+                        }
+                        Line {
+                          SrcBlock "Up"
+                          SrcPort 1
+                          Points [36, 0; 0, -62]
+                          DstBlock "Rate"
+                          DstPort 2
+                        }
+                        Line {
+                          SrcBlock "Rate"
+                          SrcPort 1
+                          DstBlock "Pos"
+                          DstPort 1
+                        }
+                      }
+                    }
+                    Block {
+                      BlockType Outport
+                      Name "Pos"
+                      Position [560, 133, 590, 147]
+                      Port "1"
+                    }
+                    Line {
+                      SrcBlock "Cmd"
+                      SrcPort 1
+                      Points [28, 0; 0, 8]
+                      DstBlock "LimMax"
+                      DstPort 1
+                    }
+                    Line {
+                      SrcBlock "Max"
+                      SrcPort 1
+                      Points [30, 0; 0, -8]
+                      DstBlock "LimMax"
+                      DstPort 2
+                    }
+                    Line {
+                      SrcBlock "LimMax"
+                      SrcPort 1
+                      Points [28, 0; 0, 12]
+                      DstBlock "LimMin"
+                      DstPort 1
+                    }
+                    Line {
+                      SrcBlock "Min"
+                      SrcPort 1
+                      Points [30, 0; 0, -22]
+                      DstBlock "LimMin"
+                      DstPort 2
+                    }
+                    Line {
+                      SrcBlock "LimMin"
+                      SrcPort 1
+                      Points [28, 0; 0, 5]
+                      DstBlock "RateLimit"
+                      DstPort 1
+                    }
+                    Line {
+                      SrcBlock "Pos_old"
+                      SrcPort 1
+                      Points [36, 0; 0, -30]
+                      DstBlock "RateLimit"
+                      DstPort 2
+                    }
+                    Line {
+                      SrcBlock "RateLimit"
+                      SrcPort 1
+                      DstBlock "Pos"
+                      DstPort 1
+                    }
+                  }
+                }
+                Block {
+                  BlockType Outport
+                  Name "Pos"
+                  Position [550, 183, 580, 197]
+                  Port "1"
+                }
+                Line {
+                  SrcBlock "Cmd"
+                  SrcPort 1
+                  Points [28, 0; 0, 40]
+                  DstBlock "SelCmd"
+                  DstPort 1
+                }
+                Line {
+                  SrcBlock "Req"
+                  SrcPort 1
+                  DstBlock "SelCmd"
+                  DstPort 2
+                }
+                Line {
+                  SrcBlock "Close"
+                  SrcPort 1
+                  Points [30, 0; 0, -40]
+                  DstBlock "SelCmd"
+                  DstPort 3
+                }
+                Line {
+                  SrcBlock "SelCmd"
+                  SrcPort 1
+                  Points [28, 0; 0, 30]
+                  DstBlock "PosLimit"
+                  DstPort 1
+                }
+                Line {
+                  SrcBlock "Pos_old"
+                  SrcPort 1
+                  Points [36, 0; 0, -50]
+                  DstBlock "PosLimit"
+                  DstPort 2
+                }
+                Line {
+                  SrcBlock "PosLimit"
+                  SrcPort 1
+                  DstBlock "Pos"
+                  DstPort 1
+                }
+              }
+            }
+            Block {
+              BlockType BusCreator
+              Name "BusOut"
+              Ports [2, 1]
+              Position [640, 60, 645, 140]
+              Inputs "2"
+              DisplayOption "bar"
+              ShowName "off"
+            }
+            Block {
+              BlockType Outport
+              Name "OutBus"
+              Position [740, 93, 770, 107]
+              Port "1"
+            }
+            Line {
+              SrcBlock "BusOut"
+              SrcPort 1
+              DstBlock "OutBus"
+              DstPort 1
+            }
+            Line {
+              SrcBlock "OpenReq"
+              SrcPort 1
+              Points [28, 0; 0, 18]
+              DstBlock "Allow"
+              DstPort 1
+            }
+            Line {
+              SrcBlock "Fail"
+              SrcPort 1
+              DstBlock "Not"
+              DstPort 1
+            }
+            Line {
+              SrcBlock "Not"
+              SrcPort 1
+              Points [36, 0; 0, -18]
+              DstBlock "Allow"
+              DstPort 2
+            }
+            Line {
+              Name "B_ValveAct"
+              SrcBlock "Allow"
+              SrcPort 1
+              Points [10, 0]
+              Branch {
+                Points [28, 0; 0, 67]
+                DstBlock "ValveCalc"
+                DstPort 1
+              }
+              Branch {
+                Points [28, 0; 0, -10]
+                DstBlock "BusOut"
+                DstPort 1
+              }
+            }
+            Line {
+              SrcBlock "Cmd"
+              SrcPort 1
+              Points [36, 0; 0, 10]
+              DstBlock "ValveCalc"
+              DstPort 2
+            }
+            Line {
+              SrcBlock "Pos_old"
+              SrcPort 1
+              Points [44, 0; 0, -17]
+              DstBlock "ValveCalc"
+              DstPort 3
+            }
+            Line {
+              Name "S2_ValvePos"
+              SrcBlock "ValveCalc"
+              SrcPort 1
+              Points [36, 0; 0, -90]
+              DstBlock "BusOut"
+              DstPort 2
+            }
+          }
+        }
+        Block {
+          BlockType Outport
+          Name "OutBus"
+          Position [430, 123, 460, 137]
+          Port "1"
+        }
+        Line {
+          SrcBlock "B_OpenReq"
+          SrcPort 1
+          DstBlock "ValveMain"
+          DstPort 1
+        }
+        Line {
+          SrcBlock "B_ValveFail"
+          SrcPort 1
+          DstBlock "ValveMain"
+          DstPort 2
+        }
+        Line {
+          SrcBlock "S2_ValveCmd"
+          SrcPort 1
+          DstBlock "ValveMain"
+          DstPort 3
+        }
+        Line {
+          SrcBlock "S2_ValvePos_old"
+          SrcPort 1
+          DstBlock "ValveMain"
+          DstPort 4
+        }
+        Line {
+          SrcBlock "ValveMain"
+          SrcPort 1
+          DstBlock "OutBus"
+          DstPort 1
+        }
+      }
+    }
+  }
+}

@@ -149,7 +149,7 @@ end
 job = struct('cmd', '', 'lib', '', 'block', '', 'caller', '', 'ts', NaN, 'maxtime', 300, 'cov', true);
 job.in = struct('num', {}, 'name', {}, 'kind', {}, 'type', {}, 'min', {}, ...
     'max', {}, 'init', {}, 'fb', {});
-job.out = struct('num', {}, 'name', {});
+job.out = struct('num', {}, 'name', {}, 'port', {}, 'elem', {});
 job.cases = struct('no', {}, 'n', {});
 job.u = struct('no', {}, 'in', {}, 'values', {});
 
@@ -184,8 +184,13 @@ for i = 1:numel(lines)
                 'max', strtrim(f{7}), 'init', strtrim(f{8}), 'fb', fb);
         case 'out'
             local_need(f, 2);
-            f(end+1:3) = {''};
-            job.out(end+1) = struct('num', str2double(f{2}), 'name', f{3});
+            f(end+1:5) = {''};
+            port = str2double(f{4});
+            if isnan(port)
+                port = str2double(f{2});
+            end
+            job.out(end+1) = struct('num', str2double(f{2}), 'name', f{3}, ...
+                'port', port, 'elem', f{5});
         case 'case'
             local_need(f, 3);
             job.cases(end+1) = struct('no', str2double(f{2}), 'n', str2double(f{3}));

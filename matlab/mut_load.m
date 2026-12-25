@@ -58,6 +58,36 @@ if wasOpen || isempty(added)
         end
     end
 end
+rows = [rows; local_load_objects(folder)];
+end
+
+function rows = local_load_objects(folder)
+% Signal objects are kept in a data dictionary (.sldd) next to the model.
+% The harness is not linked to the dictionary, because a linked model of
+% R2015a may not see the base workspace (not verified). The objects are
+% copied to base instead. Only objects are copied (class with a package name),
+% so that plain numbers cannot replace the constants of the M files.
+% They always overwrite base: another version of the model may have run before.
+rows = {};
+files = dir(fullfile(folder, '*.sldd'));
+for i = 1:numel(files)
+    dd = [];
+    try
+        dd = Simulink.data.dictionary.open(fullfile(folder, files(i).name));
+        entries = find(getSection(dd, 'Design Data'));
+        for k = 1:numel(entries)
+            value = getValue(entries(k));
+            if any(class(value) == '.')
+                assignin('base', entries(k).Name, value);
+            end
+        end
+    catch err
+        rows{end+1, 1} = {'warn', ['Data dictionary failed: ' files(i).name ': ' err.message]}; %#ok<AGROW>
+    end
+    if ~isempty(dd)
+        close(dd);
+    end
+end
 end
 
 function p = local_norm(p)

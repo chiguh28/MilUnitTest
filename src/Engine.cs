@@ -31,7 +31,7 @@ namespace MilUnitTest
             var l = new List<string>(); Action<object[]> add = a => l.Add(string.Join("\t", a.Select(x => Esc(Convert.ToString(x, CultureInfo.InvariantCulture)))));
             add(new object[] { "cmd", cmd }); add(new object[] { "lib", lib }); add(new object[] { "block", s.Block }); if (cmd == "types") add(new object[] { "caller", s.Caller }); add(new object[] { "ts", R(s.Ts) }); add(new object[] { "maxtime", s.MaxTime }); add(new object[] { "cov", cov ? 1 : 0 });
             for (int i = 0; i < s.In.Count; i++) { var q = s.In[i]; add(new object[] { "in", i + 1, q.Name, q.Kind, q.Type, q.Min, q.Max, R(q.Init), q.Fb }); }
-            for (int i = 0; i < s.Out.Count; i++) add(new object[] { "out", i + 1, s.Out[i].Name });
+            for (int i = 0; i < s.Out.Count; i++) add(new object[] { "out", i + 1, s.Out[i].Name, s.Out[i].Port, s.Out[i].Elem });
             if (cmd == "run") foreach (var p in s.Pats) { add(new object[] { "case", p.No, p.N }); for (int i = 0; i < s.In.Count; i++) if (!s.In[i].Auto) add(new object[] { "u", p.No, i + 1, string.Join(" ", p.In[i].Select(R)) }); }
             var file = Path.Combine(folder, "job.txt"); File.WriteAllText(file, string.Join("\n", l) + "\n", new UTF8Encoding(false)); return file;
         }

@@ -16,7 +16,7 @@ namespace MilUnitTest
         public double Init; public int Fb; // Fb: 戻す出力の番号(1始まり)。0=手で入力
         public bool Auto { get { return Kind == "old" && Fb > 0; } }
     }
-    public class SigOut { public string Name = "", Type = ""; public double Tol; }
+    public class SigOut { public string Name = "", Type = "", Elem = ""; public int Port; public double Tol; } // Port: 出力ポート(1始まり)、Elem: バスの中の信号。バスでなければ空
     public class Cov { public string Kind, Block, Text, State = ""; public bool Hit; public string Key { get { return Kind + "|" + Block + "|" + Text; } } }
 
     public class Pattern
@@ -203,16 +203,51 @@ namespace MilUnitTest
         public static readonly string[] Types = { "double", "single", "int8", "uint8", "int16", "uint16", "int32", "uint32", "boolean" };
         public static string MapType(string t) { t = (t ?? "").Trim(); return Types.Contains(t) ? t : t == "" || t.StartsWith("Inherit") ? "" : t; }
 
+        static readonly Dictionary<string, string> Prefix = new Dictionary<string, string> { { "B", "boolean" }, { "U1", "uint8" }, { "U2", "uint16" }, { "U4", "uint32" }, { "S1", "int8" }, { "S2", "int16" }, { "S4", "int32" } };
+        /// <summary>信号名の接頭辞（U2_ など）から型を決める。なければ空</summary>
+        public static string PrefixType(string name) { int i = name.IndexOf('_'); string t; return i > 0 && Prefix.TryGetValue(name.Substring(0, i), out t) ? t : ""; }
+        static string First(params string[] t) { return t.FirstOrDefault(x => x != "") ?? ""; }
+        static string Leaf(string path) { return path.Substring(path.LastIndexOf('.') + 1); }
+
+        /// <summary>入力ポートにつながる線の始点。線の名前も返す</summary>
+        static SimEnd Source(SimSystem s, SimBlock dst, int port, out string name)
+        {
+            foreach (var l in s.Lines) { name = l.Name; if (Reaches(s, l, dst, "in:" + port, ref name)) { name = name.Trim('<', '>'); return l.Src; } }
+            name = ""; return null;
+        }
+        static bool Reaches(SimSystem s, SimLine l, SimBlock dst, string port, ref string name)
+        {
+            if (l.Dst != null && l.Dst.Port == port && s.Find(l.Dst.Key) == dst) { if (l.Name != "") name = l.Name; return true; }
+            foreach (var b in l.Branches) if (Reaches(s, b, dst, port, ref name)) return true; return false;
+        }
+        /// <summary>バスなら中の信号のパスを順に返す。バスでなければ null</summary>
+        static List<string> BusOf(SimSystem s, SimEnd e, int depth)
+        {
+            var b = e == null || depth > 100 ? null : s.Find(e.Key); if (b == null) return null; string nm;
+            if (b.Type == "BusCreator")
+            {
+                var r = new List<string>(); for (int i = 1; i <= b.In; i++) { var src = Source(s, b, i, out nm); if (nm == "") nm = "signal" + i; var sub = BusOf(s, src, depth + 1); if (sub == null) r.Add(nm); else r.AddRange(sub.Select(x => nm + "." + x)); } return r;
+            }
+            if (b.Type == "SubSystem" && b.Sub != null && !b.IsChart) { int n; var o = int.TryParse((e.Port ?? "").Split(':').Last(), out n) ? b.Sub.Blocks.FirstOrDefault(x => x.Type == "Outport" && x.PortNo == n) : null; return o == null ? null : BusOf(b.Sub, Source(b.Sub, o, 1, out nm), depth + 1); }
+            if (b.Type == "From") { var g = s.Blocks.FirstOrDefault(x => x.Type == "Goto" && x.Get("GotoTag", "A") == b.Get("GotoTag", "A")); return g == null ? null : BusOf(s, Source(s, g, 1, out nm), depth + 1); }
+            return null;
+        }
+
         public static Suite Build(SimModel m, SimBlock b)
         {
             var s = new Suite { Lib = m.File, Block = b.Path }; if (b.Sub == null) return s;
-            foreach (var o in b.Sub.Blocks.Where(x => x.Type == "Outport").OrderBy(x => x.PortNo)) { var t = MapType(o.Get("OutDataTypeStr")); s.Out.Add(new SigOut { Name = o.Label, Type = t, Tol = Seg.IsInt(t) ? 0 : 1e-6 }); }
+            foreach (var o in b.Sub.Blocks.Where(x => x.Type == "Outport").OrderBy(x => x.PortNo)) 
+            {
+                string nm; var src = Source(b.Sub, o, 1, out nm); var bus = BusOf(b.Sub, src, 0);
+                if (bus != null) foreach (var e in bus) { var t = PrefixType(Leaf(e)); s.Out.Add(new SigOut { Name = e, Type = t, Port = o.PortNo, Elem = e, Tol = Seg.IsInt(t) ? 0 : 1e-6 }); }
+                else { var t = First(PrefixType(o.Label), PrefixType(nm), MapType(o.Get("OutDataTypeStr"))); s.Out.Add(new SigOut { Name = o.Label, Type = t, Port = o.PortNo, Tol = Seg.IsInt(t) ? 0 : 1e-6 }); }
+            }
             foreach (var i in b.Sub.Blocks.Where(x => x.Type == "Inport").OrderBy(x => x.PortNo))
             {
-                var sig = new SigIn { Name = i.Label, Type = MapType(i.Get("OutDataTypeStr")), Min = Lim(i.Get("OutMin")), Max = Lim(i.Get("OutMax")) };
+                var sig = new SigIn { Name = i.Label, Type = First(PrefixType(i.Label), MapType(i.Get("OutDataTypeStr"))), Min = Lim(i.Get("OutMin")), Max = Lim(i.Get("OutMax")) };
                 var ln = b.Sub.Lines.FirstOrDefault(l => l.Src != null && b.Sub.Find(l.Src.Key) == i);
                 var nm = Old.IsMatch(sig.Name) ? sig.Name : ln != null && Old.IsMatch(ln.Name) ? ln.Name : null;
-                if (nm != null) { sig.Kind = "old"; var want = Old.Replace(nm, "", 1); sig.Fb = s.Out.FindIndex(o => o.Name == want) + 1; }
+                if (nm != null) { sig.Kind = "old"; var want = Old.Replace(nm, "", 1); sig.Fb = s.Out.FindIndex(o => o.Name == want || Leaf(o.Name) == want) + 1; }
                 s.In.Add(sig);
             }
             foreach (var e in b.Sub.Blocks.Where(x => x.Type == "EnablePort")) s.In.Add(new SigIn { Name = e.Label, Kind = "enable", Type = "boolean", Init = 1 });
@@ -250,7 +285,7 @@ namespace MilUnitTest
         {
             var x = new XElement("UnitTest", new XAttribute("version", 1), new XAttribute("lib", s.Lib), new XAttribute("block", s.Block), new XAttribute("prev", s.PrevLib), new XAttribute("caller", s.Caller), new XAttribute("usePrev", s.UsePrev), new XAttribute("ts", R(s.Ts)), new XAttribute("maxTime", s.MaxTime), new XAttribute("seq", s.Seq),
                 s.In.Select(i => new XElement("In", new XAttribute("name", i.Name), new XAttribute("kind", i.Kind), new XAttribute("type", i.Type), new XAttribute("min", i.Min), new XAttribute("max", i.Max), new XAttribute("init", R(i.Init)), new XAttribute("fb", i.Fb))),
-                s.Out.Select(o => new XElement("Out", new XAttribute("name", o.Name), new XAttribute("type", o.Type), new XAttribute("tol", R(o.Tol)))),
+                s.Out.Select(o => new XElement("Out", new XAttribute("name", o.Name), new XAttribute("type", o.Type), new XAttribute("tol", R(o.Tol)), new XAttribute("port", o.Port), new XAttribute("elem", o.Elem))),
                 s.Excl.Select(e => new XElement("Exclude", new XAttribute("key", e.Key), e.Value)),
                 s.Pats.Select(p => new XElement("Pattern", new XAttribute("no", p.No), new XAttribute("name", p.Name), new XAttribute("source", p.Source), new XAttribute("hint", p.Hint), new XAttribute("n", p.N), new XAttribute("cuts", string.Join(" ", p.User)),
                     p.In.Select(a => new XElement("U", string.Join(" ", a.Select(R)))),
@@ -262,7 +297,7 @@ namespace MilUnitTest
             var x = XDocument.Load(file).Root; Func<XElement, string, string> A = (e, k) => (string)e.Attribute(k) ?? "";
             var s = new Suite { Lib = A(x, "lib"), Block = A(x, "block"), PrevLib = A(x, "prev"), Caller = A(x, "caller"), UsePrev = A(x, "usePrev") == "true", Ts = D(A(x, "ts")), MaxTime = int.Parse(A(x, "maxTime")), Seq = int.Parse(A(x, "seq")) };
             foreach (var e in x.Elements("In")) s.In.Add(new SigIn { Name = A(e, "name"), Kind = A(e, "kind"), Type = A(e, "type"), Min = A(e, "min"), Max = A(e, "max"), Init = D(A(e, "init")), Fb = int.Parse(A(e, "fb")) });
-            foreach (var e in x.Elements("Out")) s.Out.Add(new SigOut { Name = A(e, "name"), Type = A(e, "type"), Tol = D(A(e, "tol")) });
+            foreach (var e in x.Elements("Out")) s.Out.Add(new SigOut { Name = A(e, "name"), Type = A(e, "type"), Tol = D(A(e, "tol")), Elem = A(e, "elem"), Port = A(e, "port") == "" ? s.Out.Count + 1 : int.Parse(A(e, "port")) });
             foreach (var e in x.Elements("Exclude")) s.Excl[A(e, "key")] = e.Value;
             foreach (var e in x.Elements("Pattern"))
             {
@@ -277,7 +312,13 @@ namespace MilUnitTest
         public static List<string> Rebind(Suite s, Suite now)
         {
             var msg = new List<string>();
-            if (s.In.Select(i => i.Name).SequenceEqual(now.In.Select(i => i.Name)) && s.Out.Select(o => o.Name).SequenceEqual(now.Out.Select(o => o.Name))) return msg;
+            if (s.In.Select(i => i.Name).SequenceEqual(now.In.Select(i => i.Name)) && s.Out.Select(o => o.Name).SequenceEqual(now.Out.Select(o => o.Name)))
+            {
+                // 画面で決めた型や許容差は残し、欠けている型とバスの対応だけ補う
+                for (int i = 0; i < now.In.Count; i++) if (s.In[i].Type == "") s.In[i].Type = now.In[i].Type;
+                for (int i = 0; i < now.Out.Count; i++) { var o = s.Out[i]; o.Port = now.Out[i].Port; o.Elem = now.Out[i].Elem; if (o.Type == "") o.Type = now.Out[i].Type; }
+                return msg;
+            }
             foreach (var n in now.In.Select(i => i.Name).Except(s.In.Select(i => i.Name))) msg.Add("入力が増えました: " + n); foreach (var n in s.In.Select(i => i.Name).Except(now.In.Select(i => i.Name))) msg.Add("入力がなくなりました: " + n);
             foreach (var n in now.Out.Select(i => i.Name).Except(s.Out.Select(i => i.Name))) msg.Add("出力が増えました: " + n); foreach (var n in s.Out.Select(i => i.Name).Except(now.Out.Select(i => i.Name))) msg.Add("出力がなくなりました: " + n);
             if (msg.Count == 0) msg.Add("入出力の順番が変わりました");
